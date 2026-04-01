@@ -4,10 +4,13 @@ import {
   PlusCircle,
   GitBranch,
   Info,
+  GitGraph,
 } from "lucide-react";
 import { PanelRightClose } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAtom, useAtomValue } from "jotai";
+import { useState } from "react";
+import { TrajectoryPanel } from "./TrajectoryPanel";
 import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { useVersions } from "@/hooks/useVersions";
 import { Button } from "../ui/button";
@@ -24,6 +27,7 @@ import { useSelectChat } from "@/hooks/useSelectChat";
 import { useChats } from "@/hooks/useChats";
 import { showError, showSuccess } from "@/lib/toast";
 import { useEffect } from "react";
+
 import { useStreamChat } from "@/hooks/useStreamChat";
 import { useCurrentBranch } from "@/hooks/useCurrentBranch";
 import { useCheckoutVersion } from "@/hooks/useCheckoutVersion";
@@ -46,6 +50,7 @@ export function ChatHeader({
   onVersionClick,
 }: ChatHeaderProps) {
   const { t } = useTranslation("chat");
+  const [isTrajectoryOpen, setIsTrajectoryOpen] = useState(false);
   const appId = useAtomValue(selectedAppIdAtom);
   const { versions, loading: versionsLoading } = useVersions(appId);
   const { navigate } = useRouter();
@@ -209,6 +214,20 @@ export function ChatHeader({
           </Button>
         </div>
 
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                data-testid="toggle-trajectory-panel-button"
+                onClick={() => setIsTrajectoryOpen((v) => !v)}
+                className="cursor-pointer p-2 hover:bg-(--background-lightest) rounded-md"
+              >
+                <GitGraph size={20} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Trajectory DAG</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
         <button
           data-testid="toggle-preview-panel-button"
           onClick={onTogglePreview}
@@ -221,6 +240,13 @@ export function ChatHeader({
           )}
         </button>
       </div>
+      {selectedChatId && (
+        <TrajectoryPanel
+          chatId={selectedChatId}
+          isOpen={isTrajectoryOpen}
+          onClose={() => setIsTrajectoryOpen(false)}
+        />
+      )}
     </div>
   );
 }
