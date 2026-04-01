@@ -102,6 +102,7 @@ import {
   startEntityIndexerBackground,
   startGapDetectorBackground,
 } from "./ooda_engine";
+import { startAutoEvolutionLoop } from "./auto_evolution_engine";
 import { langfuseClient } from "@/ipc/utils/langfuse_client";
 
 const logger = log.scope("local_agent_handler");
@@ -417,6 +418,11 @@ export async function handleLocalAgentStream(
   if (settings.enableGapDetector !== false) {
     startGapDetectorBackground(appPath).catch((err) =>
       logger.warn("GapDetector start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableAutoEvolution === true) {
+    startAutoEvolutionLoop(appPath).catch((err) =>
+      logger.warn("AutoEvolution start failed (non-fatal):", err),
     );
   }
 

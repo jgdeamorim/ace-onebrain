@@ -363,6 +363,8 @@ const BaseUserSettingsFields = {
   enableM47Review: z.boolean().optional(),
   defaultModelTier: z.enum(["normal", "medium", "expert"]).optional(),
   enableAutoPromotion: z.boolean().optional(),
+  enableAutoEvolution: z.boolean().optional(),
+  enableAutoEvolutionPR: z.boolean().optional(),
   enableGitHubManager: z.boolean().optional(),
   promotionCooldownHours: z.number().optional(),
   targetRepos: z.array(z.string()).optional(),
