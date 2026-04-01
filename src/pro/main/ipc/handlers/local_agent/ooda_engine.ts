@@ -27,8 +27,8 @@ import {
 } from "./diff_score_engine";
 import { modelRouter, ORCHESTRATOR_FALLBACK_SYSTEM_NOTE } from "./model_router";
 import {
-  indexRecentCommits,
   searchCommits,
+  startCommitIndexerBackground,
 } from "./commit_indexer";
 import { posteriorEffective } from "./commit_scorer";
 import type { IpcMainInvokeEvent } from "electron";
@@ -57,12 +57,12 @@ const MAX_ORIENT_TOKENS = 500;
 const MIN_CYCLE_RESERVE_USD = 0.05;
 
 /**
- * CommitContextBudget (M47 Sprint 6):
+ * CommitContextBudget (M47 Sprint 6, FIX-A):
  * Maximum characters injected from commit graph per Observe run.
- * Prevents Context Window Pressure from commit payloads.
- * Fixed at 800 chars × 1 commit for v1.
+ * Increased 800→1500: logicSummary of complex code consumes >600 chars alone.
+ * 1500 = 0.75× MAX_FILE_CHARS (2000) — consistent with file snapshot budget.
  */
-const COMMIT_CONTEXT_MAX_CHARS = 800;
+const COMMIT_CONTEXT_MAX_CHARS = 1_500;
 
 /** File extensions captured during Observe. */
 const OBSERVED_EXTENSIONS = new Set([".ts", ".tsx", ".js"]);
@@ -165,9 +165,8 @@ export class OODAEngine {
     //    Two-stage retrieval: cosine gate (Qdrant) → posteriorEffective rank.
     if (enableCommitGraph && userPrompt) {
       try {
-        // Index new commits first (idempotent — skips already-indexed)
-        await indexRecentCommits(appPath);
-
+        // FIX-D: indexRecentCommits is NOT called here — it runs in background
+        // via startCommitIndexerBackground(). observe() only searches.
         const results = await searchCommits(userPrompt, 5);
         const now = Date.now();
 
@@ -574,3 +573,7 @@ export class OODAEngine {
 // ─── Singleton ────────────────────────────────────────────────────────────────
 
 export const oodaEngine = new OODAEngine();
+
+// Re-export background indexer starter so local_agent_handler can wire it
+// at app startup — keeps indexing off the OODA critical path (FIX-D).
+export { startCommitIndexerBackground } from "./commit_indexer";

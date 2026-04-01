@@ -1,5 +1,5 @@
 /**
- * commit_indexer.ts — Commit Graph Retrieval (Sprint 6)
+ * commit_indexer.ts — Commit Graph Retrieval (Sprint 6, M47 fixes applied)
  *
  * Pipeline: git log → filter (diff <= 200 lines, non-empty message) →
  *           generateText for intent/logic_summary → embed → Qdrant upsert.
@@ -8,19 +8,20 @@
  *   onebrain_commits      — CommitRecord + CommitBelief, vector = intent embedding
  *   onebrain_commit_edges — {fromId, toId, weight, coOccurrenceCount}, payload-only
  *
- * Qdrant accessed via HTTP REST (no SDK) — same pattern as langfuse_client.
- * Embeddings via AI SDK embed() with text-embedding-3-small (OpenAI).
- *
- * M47 constraints:
- *  - Only commits with diffLineCount <= MAX_DIFF_LINES are indexed (accuracy ~60-70%).
- *  - Empty-message commits are skipped.
- *  - Already-indexed commits are skipped (idempotent).
- *  - Qdrant IDs: first 8 hex chars of SHA → unsigned int32 (Qdrant-compatible).
+ * M47 fixes (Sprint 6 retrospective, conf=0.92):
+ *  FIX-C: Qdrant IDs use UUID strings derived from SHA (not int32 — colisão garantida).
+ *  FIX-D: indexRecentCommits moved to background job — NOT called in observe() hot path.
+ *         startCommitIndexerBackground() uses setInterval + last_indexed_sha marker.
+ *  FIX-B: embedCommit() throws when openAiApiKey absent — no zero vector poisoning.
+ *         indexRecentCommits() exits early if embedding unavailable.
+ *  FIX-A: CommitContextBudget 800→1500 chars (applied in ooda_engine.ts).
  */
 
 import log from "electron-log";
 import { generateText } from "ai";
 import { execSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { readSettings } from "@/main/settings";
 import {
@@ -43,7 +44,7 @@ const EDGES_COLLECTION = "onebrain_commit_edges";
 /** Embedding dimension for text-embedding-3-small. */
 const VECTOR_SIZE = 1536;
 
-/** M47: commits with diff > this line count are skipped (accuracy drops to ~35-45%). */
+/** M47: commits with diff > this line count skipped (accuracy drops to ~35-45%). */
 const MAX_DIFF_LINES = 200;
 
 /** How many recent commits to scan per index run. */
@@ -51,6 +52,12 @@ const MAX_COMMITS_TO_SCAN = 50;
 
 /** Max chars of diff passed to LLM for intent extraction. */
 const MAX_DIFF_FOR_LLM = 3_000;
+
+/** Background indexer interval — 5 minutes. */
+const BACKGROUND_INDEX_INTERVAL_MS = 5 * 60_000;
+
+/** State file for last_indexed_sha persistence. */
+const INDEXER_STATE_FILE = ".dyad/commit_indexer_state.json";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -99,17 +106,29 @@ async function qdrant<T>(
   return res.json() as Promise<T>;
 }
 
+// ─── UUID helpers (FIX-C) ─────────────────────────────────────────────────────
+
 /**
- * Converts the first 8 hex chars of a git SHA to an unsigned int32.
- * Qdrant point IDs must be unsigned integers or UUIDs.
+ * Converts a 40-char git SHA to a UUID string (RFC 4122 format).
+ *
+ * FIX-C (M47): replaces shaToId() which used int32 — Birthday Paradox gave
+ * 50% collision probability at ~77K commits with XOR of 32-bit values.
+ * Qdrant supports UUID strings as point IDs natively.
  */
-function shaToId(sha: string): number {
-  return parseInt(sha.slice(0, 8), 16);
+function shaToUuid(sha: string): string {
+  const s = sha.slice(0, 32).toLowerCase();
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`;
 }
 
-function edgeIdToInt(fromId: string, toId: string): number {
-  // XOR of both numeric IDs — deterministic, collision-safe for small graphs
-  return (shaToId(fromId) ^ shaToId(toId)) >>> 0;
+/**
+ * Derives a deterministic UUID for a directed edge fromId → toId.
+ * Uses interleaved hex chars from both SHAs — unique per ordered pair.
+ */
+function edgeToUuid(fromId: string, toId: string): string {
+  const a = fromId.slice(0, 16).toLowerCase();
+  const b = toId.slice(0, 16).toLowerCase();
+  const combined = (a + b).slice(0, 32);
+  return `${combined.slice(0, 8)}-${combined.slice(8, 12)}-${combined.slice(12, 16)}-${combined.slice(16, 20)}-${combined.slice(20, 32)}`;
 }
 
 // ─── Collection bootstrap ─────────────────────────────────────────────────────
@@ -130,6 +149,29 @@ export async function ensureCollections(): Promise<void> {
   }
 }
 
+// ─── Indexer state (FIX-D) ───────────────────────────────────────────────────
+
+interface IndexerState {
+  lastIndexedSha: string | null;
+}
+
+function readIndexerState(appPath: string): IndexerState {
+  const stateFile = path.join(appPath, INDEXER_STATE_FILE);
+  try {
+    const raw = fs.readFileSync(stateFile, "utf-8");
+    return JSON.parse(raw) as IndexerState;
+  } catch {
+    return { lastIndexedSha: null };
+  }
+}
+
+function writeIndexerState(appPath: string, state: IndexerState): void {
+  const stateFile = path.join(appPath, INDEXER_STATE_FILE);
+  const dir = path.dirname(stateFile);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), "utf-8");
+}
+
 // ─── Git helpers ──────────────────────────────────────────────────────────────
 
 interface RawCommit {
@@ -140,10 +182,11 @@ interface RawCommit {
   timestamp: number;
 }
 
-function getRecentCommits(appPath: string): RawCommit[] {
+function getCommitsSince(appPath: string, since?: string | null): RawCommit[] {
   try {
+    const range = since ? `${since}..HEAD` : `-n ${MAX_COMMITS_TO_SCAN}`;
     const out = execSync(
-      `git -C "${appPath}" log --format="%H|||%s|||%ct" -n ${MAX_COMMITS_TO_SCAN}`,
+      `git -C "${appPath}" log --format="%H|||%s|||%ct" ${range}`,
       { encoding: "utf-8", timeout: 5_000 },
     ).trim();
 
@@ -204,7 +247,6 @@ interface CommitIntent {
 
 async function extractIntent(commit: RawCommit): Promise<CommitIntent | null> {
   const settings = await readSettings();
-  // Use cheapest model for extraction — haiku is sufficient
   const model = { name: "claude-haiku-4-5" as const, provider: "anthropic" as const };
 
   try {
@@ -228,52 +270,72 @@ async function extractIntent(commit: RawCommit): Promise<CommitIntent | null> {
   }
 }
 
-// ─── Embedding ────────────────────────────────────────────────────────────────
+// ─── Embedding (FIX-B) ───────────────────────────────────────────────────────
 
-async function embedCommit(text: string): Promise<number[]> {
+/**
+ * Embeds text using OpenAI text-embedding-3-small.
+ *
+ * FIX-B (M47): throws EmbeddingUnavailableError when openAiApiKey is absent.
+ * Zero vector was "silent system poisoning" — undefined cosine in Qdrant,
+ * causing noise scores that degrade retrieval quality.
+ */
+class EmbeddingUnavailableError extends Error {
+  constructor() {
+    super("commit_indexer: openAiApiKey required for embedding — indexing skipped");
+    this.name = "EmbeddingUnavailableError";
+  }
+}
+
+async function embedText(text: string): Promise<number[]> {
   const settings = await readSettings();
 
   if (!settings.openAiApiKey) {
-    // No embedding available — return zero vector (search will rank uniformly)
-    logger.debug("commit_indexer: no openAiApiKey — using zero vector");
-    return new Array(VECTOR_SIZE).fill(0) as number[];
+    throw new EmbeddingUnavailableError();
   }
 
-  try {
-    const { embed } = await import("ai");
-    const { createOpenAI } = await import("@ai-sdk/openai");
-    const openai = createOpenAI({ apiKey: settings.openAiApiKey as string });
-    const { embedding } = await embed({
-      model: openai.embedding("text-embedding-3-small"),
-      value: text,
-    });
-    return embedding;
-  } catch (err) {
-    logger.warn("commit_indexer: embed failed:", err);
-    return new Array(VECTOR_SIZE).fill(0) as number[];
-  }
+  const { embed } = await import("ai");
+  const { createOpenAI } = await import("@ai-sdk/openai");
+  const openai = createOpenAI({ apiKey: settings.openAiApiKey as string });
+  const { embedding } = await embed({
+    model: openai.embedding("text-embedding-3-small"),
+    value: text,
+  });
+  return embedding;
 }
 
 // ─── Index run ────────────────────────────────────────────────────────────────
 
 /**
- * Scans recent git commits and indexes eligible ones into onebrain_commits.
- * Idempotent — already-indexed commits are skipped.
- * Returns the count of newly indexed commits.
+ * Indexes commits into onebrain_commits.
+ * Idempotent — already-indexed commits are skipped via commitId payload filter.
+ *
+ * FIX-B: exits early if openAiApiKey absent (no zero vector pollution).
+ * FIX-C: uses shaToUuid() for Qdrant IDs (no int32 collision risk).
+ *
+ * Called by startCommitIndexerBackground() only — NOT in observe() hot path.
  */
 export async function indexRecentCommits(appPath: string): Promise<number> {
+  // FIX-B: early exit if embedding unavailable
+  const settings = await readSettings();
+  if (!settings.openAiApiKey) {
+    logger.debug("commit_indexer: openAiApiKey absent — indexing skipped (no zero vector pollution)");
+    return 0;
+  }
+
   await ensureCollections();
 
-  const commits = getRecentCommits(appPath);
+  const state = readIndexerState(appPath);
+  const commits = getCommitsSince(appPath, state.lastIndexedSha);
   if (commits.length === 0) return 0;
 
   let indexed = 0;
+  let latestSha: string | null = null;
 
   for (const commit of commits) {
-    const pointId = shaToId(commit.sha);
+    const pointId = shaToUuid(commit.sha); // FIX-C: UUID string, not int32
 
     try {
-      // Idempotency check
+      // Idempotency check via payload filter
       const existing = await qdrant<{ result: { points: unknown[] } }>(
         "POST",
         `/collections/${COMMITS_COLLECTION}/points/scroll`,
@@ -283,13 +345,22 @@ export async function indexRecentCommits(appPath: string): Promise<number> {
           with_payload: false,
         },
       );
-      if (existing.result.points.length > 0) continue;
+      if (existing.result.points.length > 0) {
+        latestSha ??= commit.sha;
+        continue;
+      }
 
       const intent = await extractIntent(commit);
       if (!intent) continue;
 
       const embedInput = `${intent.intent} ${intent.logicSummary} ${intent.dependencies.join(" ")}`;
-      const vector = await embedCommit(embedInput);
+      let vector: number[];
+      try {
+        vector = await embedText(embedInput);
+      } catch (e) {
+        if (e instanceof EmbeddingUnavailableError) return indexed; // abort entire run
+        throw e;
+      }
 
       const record: CommitRecord = {
         commitId: commit.sha,
@@ -308,6 +379,7 @@ export async function indexRecentCommits(appPath: string): Promise<number> {
       });
 
       indexed++;
+      latestSha ??= commit.sha;
       logger.debug(
         `commit_indexer: indexed ${commit.sha.slice(0, 8)} — "${intent.intent}"`,
       );
@@ -316,8 +388,61 @@ export async function indexRecentCommits(appPath: string): Promise<number> {
     }
   }
 
+  // Persist last_indexed_sha marker (FIX-D)
+  if (latestSha) {
+    writeIndexerState(appPath, { lastIndexedSha: latestSha });
+  }
+
   logger.info(`commit_indexer: indexed ${indexed}/${commits.length} eligible commit(s)`);
   return indexed;
+}
+
+// ─── Background job (FIX-D) ──────────────────────────────────────────────────
+
+let _backgroundTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Starts the background commit indexer.
+ *
+ * FIX-D (M47): indexRecentCommits() was called inside observe() — added 2-5s
+ * of synchronous git IO latency to every OODA cycle. Moved here as a
+ * periodic background job with a last_indexed_sha marker for incremental runs.
+ *
+ * Uses setTimeout chain (not setInterval) to prevent overlapping runs.
+ * Safe to call multiple times — only one timer runs at a time.
+ */
+export function startCommitIndexerBackground(appPath: string): void {
+  if (_backgroundTimer !== null) return; // already running
+
+  const schedule = (): void => {
+    _backgroundTimer = setTimeout(() => {
+      _backgroundTimer = null;
+      indexRecentCommits(appPath)
+        .then((n) => {
+          if (n > 0) logger.info(`commit_indexer[bg]: ${n} new commit(s) indexed`);
+        })
+        .catch((err) => logger.warn("commit_indexer[bg]: run failed:", err))
+        .finally(() => schedule()); // reschedule after completion
+    }, BACKGROUND_INDEX_INTERVAL_MS);
+  };
+
+  // Run immediately on first start, then on schedule
+  indexRecentCommits(appPath)
+    .then((n) => {
+      if (n > 0) logger.info(`commit_indexer[bg]: initial run — ${n} commit(s) indexed`);
+    })
+    .catch((err) => logger.warn("commit_indexer[bg]: initial run failed:", err))
+    .finally(() => schedule());
+
+  logger.info(`commit_indexer[bg]: started (interval=${BACKGROUND_INDEX_INTERVAL_MS / 60_000}min)`);
+}
+
+export function stopCommitIndexerBackground(): void {
+  if (_backgroundTimer !== null) {
+    clearTimeout(_backgroundTimer);
+    _backgroundTimer = null;
+    logger.info("commit_indexer[bg]: stopped");
+  }
 }
 
 // ─── Search ───────────────────────────────────────────────────────────────────
@@ -328,13 +453,21 @@ export async function indexRecentCommits(appPath: string): Promise<number> {
  * Two-stage retrieval (M47):
  *   Stage 1: Qdrant cosine search with score_threshold >= COSINE_GATE_THRESHOLD
  *   Stage 2: rank results by posteriorEffective (Beta-Bernoulli score)
+ *
+ * Returns empty array gracefully when Qdrant unavailable or embedding fails.
  */
 export async function searchCommits(
   query: string,
   limit = 5,
 ): Promise<CommitSearchResult[]> {
   try {
-    const vector = await embedCommit(query);
+    let vector: number[];
+    try {
+      vector = await embedText(query);
+    } catch (e) {
+      if (e instanceof EmbeddingUnavailableError) return [];
+      throw e;
+    }
 
     const result = await qdrant<{
       result: Array<{ payload: CommitRecord; score: number }>;
@@ -342,7 +475,7 @@ export async function searchCommits(
       vector,
       limit,
       with_payload: true,
-      score_threshold: 0.65, // M47 gate: cosine >= 0.65
+      score_threshold: 0.65,
     });
 
     const now = Date.now();
@@ -368,19 +501,17 @@ export async function searchCommits(
 
 /**
  * Updates the Beta-Bernoulli belief for a commit after it was retrieved_and_cited.
- *
- * M47 rule: only call this when the commit actually entered the LLM context
- * (retrieved_and_cited=true), not just when it appeared in the Qdrant pool.
+ * M47: only call when commit entered the LLM context, not just Qdrant retrieval pool.
  */
 export async function updateCommitBelief(
   commitId: string,
   diffScore: number,
 ): Promise<void> {
   try {
-    const pointId = shaToId(commitId);
+    const pointId = shaToUuid(commitId); // FIX-C
 
     const result = await qdrant<{
-      result: { points: Array<{ id: number; payload: CommitRecord }> };
+      result: { points: Array<{ id: string; payload: CommitRecord }> };
     }>("POST", `/collections/${COMMITS_COLLECTION}/points/scroll`, {
       filter: { must: [{ key: "commitId", match: { value: commitId } }] },
       limit: 1,
@@ -399,8 +530,7 @@ export async function updateCommitBelief(
 
     logger.debug(
       `commit_indexer: belief updated for ${commitId.slice(0, 8)} ` +
-        `(diffScore=${diffScore.toFixed(2)}, ` +
-        `α=${updatedBelief.alpha}, β=${updatedBelief.beta})`,
+        `(diffScore=${diffScore.toFixed(2)}, α=${updatedBelief.alpha}, β=${updatedBelief.beta})`,
     );
   } catch (err) {
     logger.warn(`commit_indexer: updateCommitBelief failed for ${commitId.slice(0, 8)}:`, err);
@@ -420,14 +550,14 @@ export async function upsertEdge(
   cosine: number,
 ): Promise<void> {
   try {
-    const edgeIntId = edgeIdToInt(fromId, toId);
-    const edgeId = `${fromId.slice(0, 8)}-${toId.slice(0, 8)}`;
+    const edgeUuid = edgeToUuid(fromId, toId); // FIX-C: UUID string
+    const edgeLabel = `${fromId.slice(0, 8)}-${toId.slice(0, 8)}`;
     const weight = edgeWeight(posteriorEff, cosine);
 
     const existing = await qdrant<{
       result: { points: Array<{ payload: CommitEdge }> };
     }>("POST", `/collections/${EDGES_COLLECTION}/points/scroll`, {
-      filter: { must: [{ key: "edgeId", match: { value: edgeId } }] },
+      filter: { must: [{ key: "edgeId", match: { value: edgeLabel } }] },
       limit: 1,
       with_payload: true,
     });
@@ -438,7 +568,7 @@ export async function upsertEdge(
         : 1;
 
     const edge: CommitEdge = {
-      edgeId,
+      edgeId: edgeLabel,
       fromId,
       toId,
       weight,
@@ -447,7 +577,7 @@ export async function upsertEdge(
     };
 
     await qdrant("PUT", `/collections/${EDGES_COLLECTION}/points`, {
-      points: [{ id: edgeIntId, vector: [0], payload: edge }],
+      points: [{ id: edgeUuid, vector: [0], payload: edge }],
     });
   } catch (err) {
     logger.warn(
