@@ -15,6 +15,7 @@
 
 import log from "electron-log";
 import { generateText } from "ai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { readSettings } from "@/main/settings";
 import { BrainStateMachine } from "./brain_state_machine";
@@ -25,7 +26,11 @@ import {
   type FileSnapshot,
   type DiffScore,
 } from "./diff_score_engine";
-import { modelRouter, ORCHESTRATOR_FALLBACK_SYSTEM_NOTE } from "./model_router";
+import {
+  modelRouter,
+  isOAuthModel,
+  ORCHESTRATOR_FALLBACK_SYSTEM_NOTE,
+} from "./model_router";
 import {
   searchCommits,
   startCommitIndexerBackground,
@@ -387,9 +392,29 @@ export class OODAEngine {
 
     const settings = await readSettings();
 
-    // Resolve orchestrator model via modelRouter
+    // Resolve orchestrator model via modelRouter.
+    // modelRouter already applies OAuth fallback logic (gpt-4.1-mini if session invalid).
     const orchestratorModel = modelRouter.getModelForRole("orchestrator");
-    const { modelClient } = await getModelClient(orchestratorModel, settings);
+
+    // OAuth bridge routing: if provider="claude-oauth", create OpenAI-compatible client
+    // pointing to the CLI bridge at 172.18.0.1:3099 — free Sonnet via OAuth session.
+    // Otherwise, use the standard getModelClient path (OpenAI / Anthropic API).
+    type ModelClient = { model: ReturnType<ReturnType<typeof createOpenAICompatible>>; builtinProviderId?: string };
+    let modelClient: ModelClient;
+
+    if (isOAuthModel(orchestratorModel)) {
+      const bridge = createOpenAICompatible({
+        name: "claude-oauth-bridge",
+        baseURL: "http://172.18.0.1:3099/v1",
+      });
+      modelClient = {
+        model: bridge(orchestratorModel.name),
+        builtinProviderId: "anthropic", // cache_control applies — same schema as Anthropic
+      };
+    } else {
+      const result = await getModelClient(orchestratorModel, settings);
+      modelClient = result.modelClient as ModelClient;
+    }
 
     // Sprint 7 P2: static/dynamic split for Anthropic prompt caching.
     // systemPrompt contains only static instructions (rules + TaskSpec template).
