@@ -14,7 +14,7 @@ const logger = log.scope("secrets_manager");
 //   - Windows: DPAPI
 //
 // Secrets are stored as a JSON map on disk:
-//   "<userData>/dyad-secrets.enc.json"
+//   "<userData>/brain-secrets.enc.json"
 //   Key format: "service:key" → base64(encryptedBuffer)
 //
 // IMPORTANT: This module must only be imported from the Electron main process.
@@ -30,7 +30,7 @@ type SecretsStore = Record<string, string>; // "service:key" → base64
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function storeFilePath(): string {
-  return path.join(app.getPath("userData"), "dyad-secrets.enc.json");
+  return path.join(app.getPath("userData"), "brain-secrets.enc.json");
 }
 
 function composeKey(service: string, key: string): string {

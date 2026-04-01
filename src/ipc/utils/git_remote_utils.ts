@@ -6,7 +6,7 @@ import git from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import fs from "node:fs";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type {
   GitBaseParams,
   GitCloneParams,
@@ -22,9 +22,9 @@ import type {
 const logger = log.scope("git_utils");
 
 /** Merge/pull conflicts — `name` kept for UI checks (e.g. GitHubConnector). */
-class GitConflictErrorImpl extends DyadError {
+class GitConflictErrorImpl extends BrainError {
   constructor(message: string) {
-    super(message, DyadErrorKind.Conflict);
+    super(message, BrainErrorKind.Conflict);
     this.name = "GitConflictError";
   }
 }
@@ -34,10 +34,10 @@ export function GitConflictError(message: string): Error {
 }
 
 /** Blocked git operation due to repo state (merge/rebase in progress, etc.). */
-class GitStateErrorImpl extends DyadError {
+class GitStateErrorImpl extends BrainError {
   readonly code: string;
   constructor(message: string, code: string) {
-    super(message, DyadErrorKind.Precondition);
+    super(message, BrainErrorKind.Precondition);
     this.name = "GitStateError";
     this.code = code;
   }
@@ -83,7 +83,7 @@ export async function gitClone({
     const result = await execGit(args, ".");
 
     if (result.exitCode !== 0) {
-      throw new DyadError(result.stderr.toString(), DyadErrorKind.Conflict);
+      throw new BrainError(result.stderr.toString(), BrainErrorKind.Conflict);
     }
   } else {
     // isomorphic-git version
@@ -115,7 +115,7 @@ export async function gitSetRemoteUrl({
   // Validate remoteUrl to prevent argument injection attacks
   // URLs starting with "-" could be interpreted as command-line options
   if (remoteUrl.startsWith("-")) {
-    throw new DyadError("Invalid remote URL", DyadErrorKind.Validation);
+    throw new BrainError("Invalid remote URL", BrainErrorKind.Validation);
   }
 
   if (settings.enableNativeGit) {
@@ -135,16 +135,16 @@ export async function gitSetRemoteUrl({
         );
 
         if (updateResult.exitCode !== 0) {
-          throw new DyadError(
+          throw new BrainError(
             `Failed to update remote: ${updateResult.stderr}`,
-            DyadErrorKind.Conflict,
+            BrainErrorKind.Conflict,
           );
         }
       } else if (result.exitCode !== 0) {
         // Handle other errors
-        throw new DyadError(
+        throw new BrainError(
           `Failed to add remote: ${result.stderr}`,
-          DyadErrorKind.Conflict,
+          BrainErrorKind.Conflict,
         );
       }
     } catch (error: any) {
@@ -191,17 +191,17 @@ export async function gitPush({
       const result = await execGit(args, path);
       if (result.exitCode !== 0) {
         const errorMsg = result.stderr.toString() || result.stdout.toString();
-        throw new DyadError(
+        throw new BrainError(
           `Git push failed: ${errorMsg}`,
-          DyadErrorKind.Conflict,
+          BrainErrorKind.Conflict,
         );
       }
       return;
     } catch (error: any) {
       logger.error("Error during git push:", error);
-      throw new DyadError(
+      throw new BrainError(
         `Git push failed: ${error.message}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
   }
@@ -212,10 +212,10 @@ export async function gitPush({
       "gitPush: 'forceWithLease' requested but not supported when native git is disabled. " +
         "Rejecting push to prevent unsafe force operation.",
     );
-    throw new DyadError(
+    throw new BrainError(
       "gitPush: 'forceWithLease' is not supported when native git is disabled. " +
         "Falling back to plain force could overwrite remote commits. Enable native git.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
   await git.push({
@@ -277,7 +277,7 @@ async function gitLogNative(
   const logResult = await execGit(logArgs, path);
 
   if (logResult.exitCode !== 0) {
-    throw new DyadError(logResult.stderr.toString(), DyadErrorKind.Conflict);
+    throw new BrainError(logResult.stderr.toString(), BrainErrorKind.Conflict);
   }
 
   const output = logResult.stdout.toString().trim();

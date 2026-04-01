@@ -1,5 +1,5 @@
 import path from "node:path";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { normalizePath } from "../../../shared/normalizePath";
 
 /**
@@ -19,30 +19,30 @@ export function safeJoin(basePath: string, ...paths: string[]): string {
   // Check if any of the path segments are absolute paths (which would be unsafe)
   for (const pathSegment of normalizedPaths) {
     if (path.isAbsolute(pathSegment)) {
-      throw new DyadError(
+      throw new BrainError(
         `Unsafe path: joining "${paths.join(", ")}" with base "${basePath}" would escape the base directory`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     // Also check for home directory shortcuts which are effectively absolute
     if (pathSegment.startsWith("~/")) {
-      throw new DyadError(
+      throw new BrainError(
         `Unsafe path: joining "${paths.join(", ")}" with base "${basePath}" would escape the base directory`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     // Check for Windows-style absolute paths (C:\, D:\, etc.)
     if (/^[A-Za-z]:[/\\]/.test(pathSegment)) {
-      throw new DyadError(
+      throw new BrainError(
         `Unsafe path: joining "${paths.join(", ")}" with base "${basePath}" would escape the base directory`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     // Check for UNC paths (\\server\share)
     if (pathSegment.startsWith("\\\\")) {
-      throw new DyadError(
+      throw new BrainError(
         `Unsafe path: joining "${paths.join(", ")}" with base "${basePath}" would escape the base directory`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
   }
@@ -60,9 +60,9 @@ export function safeJoin(basePath: string, ...paths: string[]): string {
 
   // If relativePath starts with ".." or is absolute, then resolvedJoinedPath is outside basePath
   if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
-    throw new DyadError(
+    throw new BrainError(
       `Unsafe path: joining "${paths.join(", ")}" with base "${basePath}" would escape the base directory`,
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   }
 

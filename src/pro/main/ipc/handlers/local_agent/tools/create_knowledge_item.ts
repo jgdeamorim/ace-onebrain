@@ -32,11 +32,11 @@ export const createKnowledgeItemTool: ToolDefinition<{
       tags,
     );
 
-    return `<dyad-ki-created id="${item.id}" title="${title}"/>`;
+    return `<brain-ki-created id="${item.id}" title="${title}"/>`;
   },
 
   buildXml({ title }, isComplete) {
     if (!title) return undefined;
-    return `<dyad-ki-created title="${title}" status="${isComplete ? "saved" : "saving"}"/>`;
+    return `<brain-ki-created title="${title}" status="${isComplete ? "saved" : "saving"}"/>`;
   },
 };

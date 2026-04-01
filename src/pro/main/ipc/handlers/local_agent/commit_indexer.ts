@@ -58,7 +58,7 @@ const MAX_DIFF_FOR_LLM = 3_000;
 const BACKGROUND_INDEX_INTERVAL_MS = 5 * 60_000;
 
 /** State file for last_indexed_sha persistence. */
-const INDEXER_STATE_FILE = ".dyad/commit_indexer_state.json";
+const INDEXER_STATE_FILE = ".brain/commit_indexer_state.json";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 

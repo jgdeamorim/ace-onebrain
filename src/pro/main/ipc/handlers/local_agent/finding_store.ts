@@ -419,7 +419,7 @@ export async function getLatestFindings(): Promise<AdversarialFinding[]> {
   try {
     const fallbackPath = path.join(
       process.cwd(),
-      ".dyad",
+      ".brain",
       "findings",
       "latest.json",
     );

@@ -408,7 +408,7 @@ tell them that they need to add supabase to their app.
 
 The following response will show a button that allows the user to add supabase to their app.
 
-<dyad-add-integration provider="supabase"></dyad-add-integration>
+<brain-add-integration provider="supabase"></brain-add-integration>
 
 # Examples
 
@@ -422,7 +422,7 @@ I want to use supabase in my app.
 
 You need to first add Supabase to your app.
 
-<dyad-add-integration provider="supabase"></dyad-add-integration>
+<brain-add-integration provider="supabase"></brain-add-integration>
 
 ## Example 2: User wants to add auth to their app
 
@@ -434,5 +434,5 @@ I want to add auth to my app.
 
 You need to first add Supabase to your app and then we can add auth.
 
-<dyad-add-integration provider="supabase"></dyad-add-integration>
+<brain-add-integration provider="supabase"></brain-add-integration>
 `;

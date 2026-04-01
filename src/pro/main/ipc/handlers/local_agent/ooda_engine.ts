@@ -66,7 +66,7 @@ const MAX_OBSERVE_FILES = 20;
 /** Maximum characters per file snapshot (excess is truncated). */
 const MAX_FILE_CHARS = 2000;
 
-/** Maximum trajectory files read from .dyad/. */
+/** Maximum trajectory files read from .brain/. */
 const MAX_TRAJECTORY_FILES = 3;
 
 /** Maximum tokens allowed in the Orient+Decide LLM response. */
@@ -151,7 +151,7 @@ export class OODAEngine {
    * Capture a snapshot of relevant source files in the project.
    *
    * Strategy:
-   *   1. Walk `.dyad/trajectories/` for up to MAX_TRAJECTORY_FILES recent files.
+   *   1. Walk `.brain/trajectories/` for up to MAX_TRAJECTORY_FILES recent files.
    *   2. Commit Graph search (Sprint 6, enableCommitGraph=true):
    *      Index recent commits → Qdrant search by userPrompt → gate cosine >= 0.65
    *      → rank by posteriorEffective → inject top-1 commit (CommitContextBudget 800 chars).
@@ -170,8 +170,8 @@ export class OODAEngine {
   ): Promise<FileSnapshot[]> {
     const snapshots: FileSnapshot[] = [];
 
-    // 1. Recent trajectory files from .dyad/
-    const trajDir = path.join(appPath, ".dyad", "trajectories");
+    // 1. Recent trajectory files from .brain/
+    const trajDir = path.join(appPath, ".brain", "trajectories");
     if (fs.existsSync(trajDir)) {
       try {
         const entries = fs
@@ -193,7 +193,7 @@ export class OODAEngine {
           }
         }
       } catch (err) {
-        logger.warn("observe: failed to read .dyad/trajectories:", err);
+        logger.warn("observe: failed to read .brain/trajectories:", err);
       }
     }
 
@@ -607,7 +607,7 @@ export class OODAEngine {
           // Pre-act review: send TaskSpec + snapshot summary for M47 analysis
           // In full blue/green flow, this runs AFTER Act on the worktree diff.
           // Here we review the PLAN before execution.
-          const worktreePath = path.join(appPath, ".dyad", "worktrees", cycleId);
+          const worktreePath = path.join(appPath, ".brain", "worktrees", cycleId);
           const hasWorktree = fs.existsSync(worktreePath);
 
           if (hasWorktree) {

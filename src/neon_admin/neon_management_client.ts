@@ -3,7 +3,7 @@ import { readSettings, writeSettings } from "../main/settings";
 import { Api, createApiClient } from "@neondatabase/api-client";
 import log from "electron-log";
 import { IS_TEST_BUILD } from "../ipc/utils/test_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("neon_management_client");
 
@@ -36,16 +36,16 @@ export async function refreshNeonToken(): Promise<void> {
   }
 
   if (!refreshToken) {
-    throw new DyadError(
+    throw new BrainError(
       "Neon refresh token not found. Please authenticate first.",
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
   try {
     // Make request to Neon refresh endpoint
     const response = await fetch(
-      "https://oauth.dyad.sh/api/integrations/neon/refresh",
+      "https://oauth.#/api/integrations/neon/refresh",
 
       {
         method: "POST",
@@ -57,9 +57,9 @@ export async function refreshNeonToken(): Promise<void> {
     );
 
     if (!response.ok) {
-      throw new DyadError(
+      throw new BrainError(
         `Token refresh failed: ${response.statusText}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -189,9 +189,9 @@ export async function getNeonClient(): Promise<Api<unknown>> {
   const expiresIn = settings.neon?.expiresIn;
 
   if (!neonAccessToken) {
-    throw new DyadError(
+    throw new BrainError(
       "Neon access token not found. Please authenticate first.",
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
@@ -203,9 +203,9 @@ export async function getNeonClient(): Promise<Api<unknown>> {
     const newAccessToken = updatedSettings.neon?.accessToken?.value;
 
     if (!newAccessToken) {
-      throw new DyadError(
+      throw new BrainError(
         "Failed to refresh Neon access token",
-        DyadErrorKind.Auth,
+        BrainErrorKind.Auth,
       );
     }
 
@@ -236,9 +236,9 @@ export async function getNeonOrganizationId(): Promise<string> {
       !response.data?.organizations ||
       response.data.organizations.length === 0
     ) {
-      throw new DyadError(
+      throw new BrainError(
         "No organizations found for this Neon account",
-        DyadErrorKind.NotFound,
+        BrainErrorKind.NotFound,
       );
     }
 
@@ -246,9 +246,9 @@ export async function getNeonOrganizationId(): Promise<string> {
     return response.data.organizations[0].id;
   } catch (error) {
     logger.error("Error fetching Neon organizations:", error);
-    throw new DyadError(
+    throw new BrainError(
       "Failed to fetch Neon organizations",
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
 }

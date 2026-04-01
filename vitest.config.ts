@@ -34,6 +34,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "./src"),
+      // Redirect electron to a Vitest-compatible stub so tests that transitively
+      // import electron don't fail with "Electron failed to install correctly".
+      // Tests that need custom behaviour can still override via vi.mock("electron").
+      electron: resolve(__dirname, "./src/__mocks__/electron.ts"),
     },
   },
 });

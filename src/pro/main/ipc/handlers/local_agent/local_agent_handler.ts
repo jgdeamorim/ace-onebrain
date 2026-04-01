@@ -18,16 +18,16 @@ import { db } from "@/db";
 import { chats, messages } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-import { isDyadProEnabled, isBasicAgentMode } from "@/lib/schemas";
+import { isBasicAgentMode } from "@/lib/schemas";
 import { readSettings } from "@/main/settings";
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { safeSend } from "@/ipc/utils/safe_sender";
 import { getMaxTokens, getTemperature } from "@/ipc/utils/token_utils";
 import {
   getProviderOptions,
   getAiHeaders,
-  DYAD_INTERNAL_REQUEST_ID_HEADER,
+  BRAIN_INTERNAL_REQUEST_ID_HEADER,
 } from "@/ipc/utils/provider_options";
 
 import {
@@ -35,7 +35,6 @@ import {
   buildAgentToolSet,
   requireAgentToolConsent,
   clearPendingConsentsForChat,
-  clearPendingQuestionnairesForChat,
 } from "./tool_definitions";
 import {
   deployAllFunctionsIfNeeded,
@@ -64,7 +63,7 @@ import {
   type InjectedMessage,
 } from "./prepare_step_utils";
 import { loadTodos } from "./todo_persistence";
-import { ensureDyadGitignored } from "@/ipc/handlers/gitignoreUtils";
+import { ensureBrainGitignored } from "@/ipc/handlers/gitignoreUtils";
 import { TOOL_DEFINITIONS } from "./tool_definitions";
 import {
   parseAiMessagesJson,
@@ -72,8 +71,6 @@ import {
 } from "@/ipc/utils/ai_messages_utils";
 import { parseMcpToolKey, sanitizeMcpName } from "@/ipc/utils/mcp_tool_utils";
 import { addIntegrationTool } from "./tools/add_integration";
-import { writePlanTool } from "./tools/write_plan";
-import { exitPlanTool } from "./tools/exit_plan";
 import {
   isChatPendingCompaction,
   performCompaction,
@@ -81,7 +78,7 @@ import {
 } from "@/ipc/handlers/compaction/compaction_handler";
 import { getPostCompactionMessages } from "@/ipc/handlers/compaction/compaction_utils";
 import { DEFAULT_MAX_TOOL_CALL_STEPS } from "@/constants/settings_constants";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { BrainStateMachine } from "./brain_state_machine";
 import { TrajectoryRecorder } from "./trajectory_recorder";
 import { BudgetGuard } from "./budget_guard";
@@ -124,7 +121,6 @@ import {
 } from "./local_agent_retry_utils";
 
 const logger = log.scope("local_agent_handler");
-const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
 
 // ============================================================================
 // Tool Streaming State Management
@@ -261,24 +257,18 @@ export async function handleLocalAgentStream(
   {
     placeholderMessageId,
     systemPrompt,
-    dyadRequestId,
+    brainRequestId,
     readOnly = false,
-    planModeOnly = false,
     messageOverride,
   }: {
     placeholderMessageId: number;
     systemPrompt: string;
-    dyadRequestId: string;
+    brainRequestId: string;
     /**
      * If true, the agent operates in read-only mode (e.g., ask mode).
      * State-modifying tools are disabled, and no commits/deploys are made.
      */
     readOnly?: boolean;
-    /**
-     * If true, only include tools allowed in plan mode.
-     * This includes read-only exploration tools and planning-specific tools.
-     */
-    planModeOnly?: boolean;
     /**
      * If provided, use these messages instead of fetching from the database.
      * Used for summarization where messages need to be transformed.
@@ -293,7 +283,7 @@ export async function handleLocalAgentStream(
   // Brain State Machine (ADR-001) — feature-flagged: opt-out via enableBrainTracking: false
   const brainTrackingEnabled = settings.enableBrainTracking !== false;
   const brain = brainTrackingEnabled
-    ? new BrainStateMachine(event.sender, req.chatId, dyadRequestId)
+    ? new BrainStateMachine(event.sender, req.chatId, brainRequestId)
     : null;
   // TrajectoryRecorder initialized after appPath is resolved below (needs chat.app.path)
   let trajectory: TrajectoryRecorder | null = null;
@@ -318,7 +308,7 @@ export async function handleLocalAgentStream(
       summary && summary.trim().length > 0
         ? summary
         : "Conversation compacted.";
-    const inlineCompaction = `<dyad-compaction title="Conversation compacted" state="finished">\n${escapeXmlContent(summaryText)}\n</dyad-compaction>`;
+    const inlineCompaction = `<brain-compaction title="Conversation compacted" state="finished">\n${escapeXmlContent(summaryText)}\n</brain-compaction>`;
     const backupPathNote = backupPath
       ? `\nIf you need to retrieve earlier parts of the conversation history, you can read the backup file at: ${backupPath}\nNote: This file may be large. Read only the sections you need or use grep to search for specific content rather than reading the entire file.`
       : "";
@@ -328,22 +318,7 @@ export async function handleLocalAgentStream(
     await updateResponseInDb(placeholderMessageId, fullResponse);
   };
 
-  // Check Pro status or Basic Agent mode
-  // Basic Agent mode allows non-Pro users with quota (quota check is done in chat_stream_handlers)
-  // Read-only mode (ask mode) is allowed for all users without Pro
-  if (
-    !readOnly &&
-    !planModeOnly &&
-    !isDyadProEnabled(settings) &&
-    !isBasicAgentMode(settings)
-  ) {
-    safeSend(event.sender, "chat:response:error", {
-      chatId: req.chatId,
-      error:
-        "Agent v2 requires Dyad Pro. Please enable Dyad Pro in Settings → Pro.",
-    });
-    return false;
-  }
+  // Pro always active — no gate check needed
 
   const loadChat = async () =>
     db.query.chats.findFirst({
@@ -360,9 +335,9 @@ export async function handleLocalAgentStream(
   const initialChat = await loadChat();
 
   if (!initialChat || !initialChat.app) {
-    throw new DyadError(
+    throw new BrainError(
       `Chat not found: ${req.chatId}`,
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
 
@@ -372,33 +347,33 @@ export async function handleLocalAgentStream(
     hiddenMessageIdsForStreaming.add(id);
   }
 
-  const appPath = getDyadAppPath(chat.app.path);
+  const appPath = getBrainAppPath(chat.app.path);
 
   // TrajectoryRecorder: initialize now that appPath is available (ADR-001)
   if (brainTrackingEnabled) {
-    trajectory = new TrajectoryRecorder(req.chatId, dyadRequestId, appPath);
+    trajectory = new TrajectoryRecorder(req.chatId, brainRequestId, appPath);
   }
 
   // ── Background indexers startup (task #23) ───────────────────────────────
   // Wire background jobs on first agent call per app. All starters are idempotent
   // (no-op if already running for this appPath). Feature-flagged per setting.
   if (settings.enableCommitGraph !== false) {
-    startCommitIndexerBackground(appPath, settings).catch((err) =>
+    Promise.resolve(startCommitIndexerBackground(appPath, settings)).catch((err) =>
       logger.warn("CommitIndexer start failed (non-fatal):", err),
     );
   }
   if (settings.enableCodeEntityIndexer !== false) {
-    startEntityIndexerBackground(appPath, settings).catch((err) =>
+    Promise.resolve(startEntityIndexerBackground(appPath, settings)).catch((err) =>
       logger.warn("EntityIndexer start failed (non-fatal):", err),
     );
   }
   if (settings.enableGapDetector !== false) {
-    startGapDetectorBackground(appPath).catch((err) =>
+    Promise.resolve(startGapDetectorBackground(appPath)).catch((err) =>
       logger.warn("GapDetector start failed (non-fatal):", err),
     );
   }
   if (settings.enableAutoEvolution === true) {
-    startAutoEvolutionLoop(appPath).catch((err) =>
+    Promise.resolve(startAutoEvolutionLoop(appPath)).catch((err) =>
       logger.warn("AutoEvolution start failed (non-fatal):", err),
     );
   }
@@ -407,7 +382,7 @@ export async function handleLocalAgentStream(
   // Build effective system prompt with skills block appended (if enabled).
   // Skills are loaded from .agents/skills/ and filtered by intent (fuse.js).
   let effectiveSystemPrompt = systemPrompt;
-  if (!readOnly && !planModeOnly && settings.enableSkills !== false) {
+  if (!readOnly && settings.enableSkills !== false) {
     try {
       const manifest = loadSkillManifest(appPath);
       if (manifest.skills.length > 0) {
@@ -445,11 +420,11 @@ export async function handleLocalAgentStream(
       event,
       req.chatId,
       appPath,
-      dyadRequestId,
+      brainRequestId,
       (accumulatedSummary: string) => {
         // Stream compaction summary to the frontend in real-time.
         // During mid-turn compaction, keep already streamed content visible.
-        const compactionPreview = `<dyad-compaction title="Compacting conversation">\n${escapeXmlContent(accumulatedSummary)}\n</dyad-compaction>`;
+        const compactionPreview = `<brain-compaction title="Compacting conversation">\n${escapeXmlContent(accumulatedSummary)}\n</brain-compaction>`;
         const previewContent = options?.showOnTopOfCurrentResponse
           ? `${fullResponse}${streamingPreview ? streamingPreview : ""}\n${compactionPreview}`
           : compactionPreview;
@@ -543,11 +518,11 @@ export async function handleLocalAgentStream(
 
     // Load persisted todos from a previous turn (if any)
     const persistedTodos = await loadTodos(appPath, chat.id);
-    // Ensure .dyad/ is gitignored (idempotent; also done by compaction/plans)
-    // Skip in read-only/plan-only mode to avoid modifying the workspace
-    if (!readOnly && !planModeOnly) {
-      await ensureDyadGitignored(appPath).catch((err: unknown) =>
-        logger.warn("Failed to ensure .dyad gitignored:", err),
+    // Ensure .brain/ is gitignored (idempotent; also done by compaction)
+    // Skip in read-only mode to avoid modifying the workspace
+    if (!readOnly) {
+      await ensureBrainGitignored(appPath).catch((err: unknown) =>
+        logger.warn("Failed to ensure .brain gitignored:", err),
       );
     }
     if (persistedTodos.length > 0) {
@@ -570,9 +545,9 @@ export async function handleLocalAgentStream(
       messageId: placeholderMessageId,
       isSharedModulesChanged: false,
       todos: persistedTodos,
-      dyadRequestId,
+      brainRequestId,
       fileEditTracker,
-      isDyadPro: isDyadProEnabled(settings),
+      isBrainPro: true,
       onXmlStream: (accumulatedXml: string) => {
         // Stream accumulated XML to UI without persisting
         streamingPreview = accumulatedXml;
@@ -626,14 +601,12 @@ export async function handleLocalAgentStream(
     // Build tool set (agent tools + MCP tools)
     // In read-only mode, only include read-only tools and skip MCP tools
     // (since we can't determine if MCP tools modify state)
-    // In plan mode, only include planning tools (read + questionnaire/plan tools)
     const agentTools = buildAgentToolSet(ctx, {
       readOnly,
-      planModeOnly,
-      basicAgentMode: !readOnly && !planModeOnly && isBasicAgentMode(settings),
+      basicAgentMode: !readOnly && isBasicAgentMode(settings),
     });
     const mcpTools =
-      readOnly || planModeOnly ? {} : await getMcpTools(event, ctx);
+      readOnly ? {} : await getMcpTools(event, ctx);
     const allTools: ToolSet = { ...agentTools, ...mcpTools };
 
     // Prepare message history with graceful fallback
@@ -657,7 +630,6 @@ export async function handleLocalAgentStream(
     // there are still incomplete todos, we append a reminder and do another pass.
     const maxTodoFollowUpLoops = 1;
     let todoFollowUpLoops = 0;
-    let hasInjectedPlanningQuestionnaireReflection = false;
     let currentMessageHistory = messageHistory;
     const accumulatedAiMessages: ModelMessage[] = [];
     // Track total steps across all passes to detect step limit
@@ -670,7 +642,6 @@ export async function handleLocalAgentStream(
     if (
       !messageOverride &&
       !readOnly &&
-      !planModeOnly &&
       persistedTodos.length > 0 &&
       hasIncompleteTodos(persistedTodos)
     ) {
@@ -700,7 +671,7 @@ export async function handleLocalAgentStream(
     // ── ADR-003: Knowledge Items injection ──────────────────────────────────
     // Inject top-3 relevant KIs as a synthetic user message immediately before
     // the current user message (M47: Positional Anchoring — WORKSPACE_GROUND_TRUTH).
-    if (!messageOverride && !readOnly && !planModeOnly && settings.enableKnowledgeItems !== false) {
+    if (!messageOverride && !readOnly && settings.enableKnowledgeItems !== false) {
       try {
         const budgetChars = getContextBudgetChars(settings.selectedModel?.name ?? "claude-sonnet-4-6");
         const kiResults = searchKnowledgeItems(appPath, String(chat.app.id), req.prompt);
@@ -726,13 +697,13 @@ export async function handleLocalAgentStream(
     // ── ADR-006: OODA Orient phase ───────────────────────────────────────────
     // When enableOODA is set, run the Orient+Decide phase to produce a TaskSpec
     // that gets injected into effectiveSystemPrompt as architectural guidance.
-    if (!readOnly && !planModeOnly && settings.enableOODA === true) {
+    if (!readOnly && settings.enableOODA === true) {
       try {
         const oodaResult = await oodaEngine.runOrientPhase({
           event,
           appPath,
           chatId: chat.id,
-          requestId: dyadRequestId,
+          requestId: brainRequestId,
           userPrompt: req.prompt,
           brain,
           trajectory,
@@ -812,12 +783,12 @@ export async function handleLocalAgentStream(
               ...getAiHeaders({
                 builtinProviderId: modelClient.builtinProviderId,
               }),
-              [DYAD_INTERNAL_REQUEST_ID_HEADER]: dyadRequestId,
+              [BRAIN_INTERNAL_REQUEST_ID_HEADER]: brainRequestId,
             },
             providerOptions: getProviderOptions({
-              dyadAppId: chat.app.id,
-              dyadRequestId,
-              dyadDisableFiles: true, // Local agent uses tools, not file injection
+              brainAppId: chat.app.id,
+              brainRequestId,
+              brainDisableFiles: true, // Local agent uses tools, not file injection
               files: [],
               mentionedAppsCodebases: [],
               builtinProviderId: modelClient.builtinProviderId,
@@ -832,13 +803,6 @@ export async function handleLocalAgentStream(
             stopWhen: [
               stepCountIs(maxToolCallSteps),
               hasToolCall(addIntegrationTool.name),
-              // In plan mode, also stop after writing a plan or exiting plan mode.
-              ...(planModeOnly
-                ? [
-                    hasToolCall(writePlanTool.name),
-                    hasToolCall(exitPlanTool.name),
-                  ]
-                : []),
             ],
             abortSignal: abortController.signal,
             // Inject pending user messages (e.g., images from web_crawl) between steps
@@ -913,26 +877,6 @@ export async function handleLocalAgentStream(
               return result;
             },
             onStepFinish: async (step) => {
-              if (!hasInjectedPlanningQuestionnaireReflection) {
-                const questionnaireError =
-                  getPlanningQuestionnaireErrorFromStep(step);
-                if (questionnaireError) {
-                  pendingUserMessages.push([
-                    {
-                      type: "text",
-                      text: buildPlanningQuestionnaireReflectionMessage(
-                        questionnaireError,
-                        planModeOnly,
-                      ),
-                    },
-                  ]);
-                  hasInjectedPlanningQuestionnaireReflection = true;
-                  logger.info(
-                    `Injected synthetic planning_questionnaire reflection message for chat ${req.chatId}`,
-                  );
-                }
-              }
-
               if (
                 settings.enableContextCompaction === false ||
                 compactedMidTurn ||
@@ -999,8 +943,8 @@ export async function handleLocalAgentStream(
               }
               // ADR-007: Record Langfuse trace (PII-filtered, truncated)
               langfuseClient.recordTrace({
-                traceId: `${dyadRequestId}-${Date.now()}`,
-                cycleId: dyadRequestId,
+                traceId: `${brainRequestId}-${Date.now()}`,
+                cycleId: brainRequestId,
                 modelName: settings.selectedModel?.name ?? "unknown",
                 role: "agent",
                 inputTokens: response.usage?.inputTokens,
@@ -1025,9 +969,8 @@ export async function handleLocalAgentStream(
             for await (const part of streamResult.fullStream) {
               if (abortController.signal.aborted) {
                 logger.log(`Stream aborted for chat ${req.chatId}`);
-                // Clean up pending consent/questionnaire requests to prevent stale UI banners
+                // Clean up pending consent requests to prevent stale UI banners
                 clearPendingConsentsForChat(req.chatId);
-                clearPendingQuestionnairesForChat(req.chatId);
                 break;
               }
 
@@ -1193,7 +1136,7 @@ export async function handleLocalAgentStream(
                 STREAM_RETRY_BASE_DELAY_MS * terminatedRetryCount;
               sendTelemetryEvent("local_agent:terminated_stream_retry", {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(streamError),
                 phase: "stream_iteration",
@@ -1208,7 +1151,7 @@ export async function handleLocalAgentStream(
               "local_agent:terminated_stream_retries_exhausted",
               {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(streamError),
                 phase: "stream_iteration",
@@ -1242,7 +1185,7 @@ export async function handleLocalAgentStream(
                 STREAM_RETRY_BASE_DELAY_MS * terminatedRetryCount;
               sendTelemetryEvent("local_agent:terminated_stream_retry", {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(err),
                 phase: "response_finalization",
@@ -1258,7 +1201,7 @@ export async function handleLocalAgentStream(
                 "local_agent:terminated_stream_retries_exhausted",
                 {
                   chatId: req.chatId,
-                  dyadRequestId,
+                  brainRequestId,
                   retryCount: terminatedRetryCount,
                   error: String(err),
                   phase: "response_finalization",
@@ -1318,7 +1261,6 @@ export async function handleLocalAgentStream(
       if (
         !shouldRunTodoFollowUpPass({
           readOnly,
-          planModeOnly,
           passEndedWithText,
           todos: ctx.todos,
           todoFollowUpLoops,
@@ -1359,7 +1301,7 @@ export async function handleLocalAgentStream(
       logger.info(
         `Chat ${req.chatId} hit step limit of ${maxToolCallSteps} steps`,
       );
-      const stepLimitMessage = `\n\n<dyad-step-limit steps="${totalStepsExecuted}" limit="${maxToolCallSteps}">Automatically paused after ${totalStepsExecuted} tool calls.</dyad-step-limit>`;
+      const stepLimitMessage = `\n\n<brain-step-limit steps="${totalStepsExecuted}" limit="${maxToolCallSteps}">Automatically paused after ${totalStepsExecuted} tool calls.</brain-step-limit>`;
       fullResponse += stepLimitMessage;
       await updateResponseInDb(placeholderMessageId, fullResponse);
       sendResponseChunk(
@@ -1387,8 +1329,8 @@ export async function handleLocalAgentStream(
       logger.warn("Failed to save AI messages JSON:", err);
     }
 
-    // In read-only and plan mode, skip deploys and commits
-    if (!readOnly && !planModeOnly) {
+    // In read-only mode, skip deploys and commits
+    if (!readOnly) {
       // Deploy all Supabase functions if shared modules changed
       await deployAllFunctionsIfNeeded(ctx);
 
@@ -1434,10 +1376,9 @@ export async function handleLocalAgentStream(
 
     return true; // Success
   } catch (error) {
-    // Clean up any pending consent/questionnaire requests for this chat to prevent
+    // Clean up any pending consent requests for this chat to prevent
     // stale UI banners and orphaned promises
     clearPendingConsentsForChat(req.chatId);
-    clearPendingQuestionnairesForChat(req.chatId);
 
     // Brain: cleanup on error/cancel (ADR-001)
     brain?.dispose();
@@ -1506,49 +1447,8 @@ function sendResponseChunk(
   }
 }
 
-function getPlanningQuestionnaireErrorFromStep(step: {
-  content?: unknown;
-}): string | null {
-  if (!Array.isArray(step.content)) {
-    return null;
-  }
-
-  for (const part of step.content) {
-    if (!isRecord(part) || part.toolName !== PLANNING_QUESTIONNAIRE_TOOL_NAME) {
-      continue;
-    }
-
-    if (part.type === "tool-error") {
-      return typeof part.error === "string" ? part.error : "Unknown tool error";
-    }
-
-    if (
-      part.type === "tool-result" &&
-      typeof part.output === "string" &&
-      part.output.startsWith("Error:")
-    ) {
-      return part.output;
-    }
-  }
-
-  return null;
-}
-
-function buildPlanningQuestionnaireReflectionMessage(
-  errorDetail?: string,
-  planModeOnly?: boolean,
-): string {
-  const base = "Your planning_questionnaire tool call had a format error.";
-  const detail = errorDetail ? ` The error was: ${errorDetail}` : "";
-  if (planModeOnly) {
-    return `[System]${base}${detail} Review the tool's input schema, fix the issue, and re-call planning_questionnaire with correct arguments.`;
-  }
-  return `[System]${base}${detail} Skip the questionnaire step and proceed directly to the planning phase.`;
-}
-
 function shouldRunTodoFollowUpPass(params: {
   readOnly: boolean;
-  planModeOnly: boolean;
   passEndedWithText: boolean;
   todos: AgentContext["todos"];
   todoFollowUpLoops: number;
@@ -1556,7 +1456,6 @@ function shouldRunTodoFollowUpPass(params: {
 }): boolean {
   const {
     readOnly,
-    planModeOnly,
     passEndedWithText,
     todos,
     todoFollowUpLoops,
@@ -1564,7 +1463,6 @@ function shouldRunTodoFollowUpPass(params: {
   } = params;
   return (
     !readOnly &&
-    !planModeOnly &&
     passEndedWithText &&
     hasIncompleteTodos(todos) &&
     todoFollowUpLoops < maxTodoFollowUpLoops
@@ -1616,7 +1514,7 @@ async function getMcpTools(
               const { serverName, toolName } = parseMcpToolKey(key);
               const content = JSON.stringify(args, null, 2);
               ctx.onXmlComplete(
-                `<dyad-mcp-tool-call server="${serverName}" tool="${toolName}">\n${content}\n</dyad-mcp-tool-call>`,
+                `<brain-mcp-tool-call server="${serverName}" tool="${toolName}">\n${content}\n</brain-mcp-tool-call>`,
               );
 
               const res = await mcpTool.execute(args, execCtx);
@@ -1624,7 +1522,7 @@ async function getMcpTools(
                 typeof res === "string" ? res : JSON.stringify(res);
 
               ctx.onXmlComplete(
-                `<dyad-mcp-tool-result server="${serverName}" tool="${toolName}">\n${resultStr}\n</dyad-mcp-tool-result>`,
+                `<brain-mcp-tool-result server="${serverName}" tool="${toolName}">\n${resultStr}\n</brain-mcp-tool-result>`,
               );
 
               return resultStr;
@@ -1634,7 +1532,7 @@ async function getMcpTools(
               const errorStack =
                 error instanceof Error && error.stack ? error.stack : "";
               ctx.onXmlComplete(
-                `<dyad-output type="error" message="MCP tool '${key}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorStack || errorMessage)}</dyad-output>`,
+                `<brain-output type="error" message="MCP tool '${key}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorStack || errorMessage)}</brain-output>`,
               );
               throw error;
             }

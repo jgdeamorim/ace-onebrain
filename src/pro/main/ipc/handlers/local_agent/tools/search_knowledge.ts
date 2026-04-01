@@ -40,22 +40,22 @@ export const searchKnowledgeTool: ToolDefinition<{ query: string }> = {
     );
 
     if (results.length === 0) {
-      return `<dyad-ki-retrieved query="${query}" count="0">No knowledge items found for this query.</dyad-ki-retrieved>`;
+      return `<brain-ki-retrieved query="${query}" count="0">No knowledge items found for this query.</brain-ki-retrieved>`;
     }
 
-    let content = `<dyad-ki-retrieved query="${query}" count="${results.length}">\n`;
+    let content = `<brain-ki-retrieved query="${query}" count="${results.length}">\n`;
     for (const item of results) {
       const rawContent = loadKiContent(ctx.appPath, item.id) ?? item.preview;
       const safeContent = capItemContent(rawContent, item.id);
       content += `<item id="${item.id}" title="${item.title}">\n${safeContent}\n</item>\n`;
     }
-    content += `</dyad-ki-retrieved>`;
+    content += `</brain-ki-retrieved>`;
 
     return content;
   },
 
   buildXml({ query }, isComplete) {
     if (!query) return undefined;
-    return `<dyad-ki-retrieved query="${query}" status="${isComplete ? "done" : "searching"}"/>`;
+    return `<brain-ki-retrieved query="${query}" status="${isComplete ? "done" : "searching"}"/>`;
   },
 };

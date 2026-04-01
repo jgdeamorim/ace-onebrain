@@ -7,7 +7,7 @@ import posthog from "posthog-js";
 import {
   getTelemetryUserId,
   isTelemetryOptedIn,
-  isDyadProUser,
+  isOneBrainProUser,
 } from "./hooks/useSettings";
 
 // Initialize i18next before any rendering
@@ -26,7 +26,6 @@ import {
   pendingAgentConsentsAtom,
   agentTodosByChatIdAtom,
 } from "./atoms/chatAtoms";
-import { pendingQuestionnaireAtom } from "./atoms/planAtoms";
 import { brainStateByChatIdAtom } from "./atoms/brainAtoms";
 import { queryKeys } from "./lib/queryKeys";
 import {
@@ -98,7 +97,7 @@ const posthogClient = posthog.init(
       }
 
       // For non-Pro users, only send 10% of events (but always send errors)
-      if (!isDyadProUser()) {
+      if (!isOneBrainProUser()) {
         const isErrorEvent =
           event?.event === "$exception" ||
           event?.event?.toLowerCase().includes("error") ||
@@ -174,7 +173,6 @@ function App() {
 
   // Agent v2 tool consent requests - queue consents instead of overwriting
   const setPendingAgentConsents = useSetAtom(pendingAgentConsentsAtom);
-  const setPendingQuestionnaire = useSetAtom(pendingQuestionnaireAtom);
   const setAgentTodosByChatId = useSetAtom(agentTodosByChatIdAtom);
   const setBrainStateByChatId = useSetAtom(brainStateByChatIdAtom);
 
@@ -237,15 +235,9 @@ function App() {
       setPendingAgentConsents((prev) =>
         prev.filter((consent) => consent.chatId !== chatId),
       );
-      setPendingQuestionnaire((prev) => {
-        if (!prev.has(chatId)) return prev;
-        const next = new Map(prev);
-        next.delete(chatId);
-        return next;
-      });
     });
     return () => unsubscribe();
-  }, [setPendingAgentConsents, setPendingQuestionnaire]);
+  }, [setPendingAgentConsents]);
 
   // Forward telemetry events from main process to PostHog
   useEffect(() => {

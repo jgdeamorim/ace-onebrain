@@ -14,7 +14,7 @@ import { apps } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { EndpointType } from "@neondatabase/api-client";
 import { retryOnLocked } from "../utils/retryOnLocked";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 export const logger = log.scope("neon_handlers");
 
@@ -45,9 +45,9 @@ export function registerNeonHandlers() {
       );
 
       if (!response.data.project) {
-        throw new DyadError(
+        throw new BrainError(
           "Failed to create project: No project data returned.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -117,17 +117,17 @@ export function registerNeonHandlers() {
         .limit(1);
 
       if (app.length === 0) {
-        throw new DyadError(
+        throw new BrainError(
           `App with ID ${appId} not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 
       const appData = app[0];
       if (!appData.neonProjectId) {
-        throw new DyadError(
+        throw new BrainError(
           `No Neon project found for app ${appId}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -140,9 +140,9 @@ export function registerNeonHandlers() {
       );
 
       if (!projectResponse.data.project) {
-        throw new DyadError(
+        throw new BrainError(
           "Failed to get project: No project data returned.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -154,9 +154,9 @@ export function registerNeonHandlers() {
       });
 
       if (!branchesResponse.data.branches) {
-        throw new DyadError(
+        throw new BrainError(
           "Failed to get branches: No branch data returned.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -221,7 +221,7 @@ export function registerNeonHandlers() {
     // Simulate the deep link event
     event.sender.send("deep-link-received", {
       type: "neon-oauth-return",
-      url: "https://oauth.dyad.sh/api/integrations/neon/login",
+      url: "https://oauth.#/api/integrations/neon/login",
     });
     logger.info("Sent fake neon deep-link-received event during testing.");
   });

@@ -1,6 +1,6 @@
 import { ipcMain, IpcMainInvokeEvent } from "electron";
 import { z } from "zod";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type { IpcContract } from "../contracts/core";
 import { sendTelemetryException } from "../utils/telemetry";
 
@@ -36,9 +36,9 @@ export function createTypedHandler<
         const errorMessage = parsed.error.issues
           .map((e) => `${e.path.join(".")}: ${e.message}`)
           .join("; ");
-        throw new DyadError(
+        throw new BrainError(
           `[${contract.channel}] Invalid input: ${errorMessage}`,
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -102,9 +102,9 @@ export function createLoggedTypedHandler(logger: {
           const errorMessage = parsed.error.issues
             .map((e) => `${e.path.join(".")}: ${e.message}`)
             .join("; ");
-          const error = new DyadError(
+          const error = new BrainError(
             `[${contract.channel}] Invalid input: ${errorMessage}`,
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
           logger.error(`[${contract.channel}] Invalid input`, error);
           throw error;

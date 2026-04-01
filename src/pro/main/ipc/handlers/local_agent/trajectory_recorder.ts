@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ export class TrajectoryRecorder {
       updatedAt: new Date().toISOString(),
     };
 
-    const trajDir = path.join(appPath, ".dyad", "trajectories");
+    const trajDir = path.join(appPath, ".brain", "trajectories");
     fs.mkdirSync(trajDir, { recursive: true });
     this.filePath = path.join(trajDir, `${id}.trajectory.json`);
     this.flush();
@@ -107,7 +107,7 @@ export class TrajectoryRecorder {
    */
   static startupCleanup(appPath: string): void {
     try {
-      const trajDir = path.join(appPath, ".dyad", "trajectories");
+      const trajDir = path.join(appPath, ".brain", "trajectories");
       if (!fs.existsSync(trajDir)) return;
 
       const files = fs.readdirSync(trajDir).filter((f) =>

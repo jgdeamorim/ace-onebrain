@@ -10,7 +10,7 @@ import {
   getSupabaseAvailableSystemPrompt,
   SUPABASE_NOT_AVAILABLE_SYSTEM_PROMPT,
 } from "../../prompts/supabase_prompt";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import log from "electron-log";
 import { extractCodebase } from "../../utils/codebase";
 import {
@@ -26,7 +26,7 @@ import { readSettings } from "@/main/settings";
 import { extractMentionedAppsCodebases } from "../utils/mention_apps";
 import { parseAppMentions } from "@/shared/parse_mention_apps";
 import { isTurboEditsV2Enabled } from "@/lib/schemas";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("token_count_handlers");
 
@@ -47,9 +47,9 @@ export function registerTokenCountHandlers() {
       });
 
       if (!chat) {
-        throw new DyadError(
+        throw new BrainError(
           `Chat not found: ${req.chatId}`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 
@@ -71,7 +71,7 @@ export function registerTokenCountHandlers() {
       // Migration on read converts "agent" to "build", so no need to check for it here
       const themePrompt = await getThemePromptById(chat.app?.themeId ?? null);
       let systemPrompt = constructSystemPrompt({
-        aiRules: await readAiRules(getDyadAppPath(chat.app.path)),
+        aiRules: await readAiRules(getBrainAppPath(chat.app.path)),
         chatMode:
           settings.selectedChatMode === "local-agent"
             ? "build"
@@ -106,18 +106,18 @@ export function registerTokenCountHandlers() {
       let codebaseTokens = 0;
 
       if (chat.app) {
-        const appPath = getDyadAppPath(chat.app.path);
+        const appPath = getBrainAppPath(chat.app.path);
         const { formattedOutput, files } = await extractCodebase({
           appPath,
           chatContext: validateChatContext(chat.app.chatContext),
         });
         codebaseInfo = formattedOutput;
-        if (settings.enableDyadPro && settings.enableProSmartFilesContextMode) {
+        if (settings.enableProSmartFilesContextMode) {
           codebaseTokens = estimateTokens(
             files
               // It doesn't need to be the exact format but it's just to get a token estimate
               .map(
-                (file) => `<dyad-file=${file.path}>${file.content}</dyad-file>`,
+                (file) => `<brain-file=${file.path}>${file.content}</brain-file>`,
               )
               .join("\n\n"),
           );

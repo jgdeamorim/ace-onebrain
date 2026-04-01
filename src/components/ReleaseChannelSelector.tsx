@@ -29,18 +29,18 @@ export function ReleaseChannelSelector() {
         action: {
           label: "Download Stable",
           onClick: () => {
-            ipc.system.openExternalUrl("https://dyad.sh/download");
+            ipc.system.openExternalUrl("#");
           },
         },
       });
     } else {
       toast("Using Beta release channel", {
         description:
-          "You will need to restart Dyad for your settings to take effect.",
+          "You will need to restart OneBrain for your settings to take effect.",
         action: {
-          label: "Restart Dyad",
+          label: "Restart OneBrain",
           onClick: () => {
-            ipc.system.restartDyad();
+            ipc.system.restartOneBrain();
           },
         },
       });

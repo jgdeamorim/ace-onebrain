@@ -7,7 +7,7 @@ import {
 import { platform } from "node:os";
 import log from "electron-log";
 import { normalizePath } from "../../../shared/normalizePath";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("git_utils");
 
@@ -16,7 +16,7 @@ const logger = log.scope("git_utils");
  * Filters out WSL-related PATH entries that can cause WSL interop issues.
  * On non-Windows platforms, returns undefined (use default environment).
  *
- * Issue: https://github.com/dyad-sh/dyad/issues/2194
+ * Issue: #/issues/2194
  * When WSL is installed on Windows, the PATH can contain entries that cause
  * git commands to be intercepted by WSL's relay system, resulting in errors
  * like "execvpe(/bin/bash) failed: No such file or directory".
@@ -105,8 +105,8 @@ export async function execGit(
 /**
  * Helper function that wraps exec and throws an error if the exit code is non-zero.
  *
- * Defaults to {@link DyadErrorKind.External} so unexpected failures (network, permissions,
- * corrupted repos) surface in telemetry. Use {@link DyadErrorKind.Conflict} only when the
+ * Defaults to {@link BrainErrorKind.External} so unexpected failures (network, permissions,
+ * corrupted repos) surface in telemetry. Use {@link BrainErrorKind.Conflict} only when the
  * dominant failure mode is genuinely merge/working-tree conflict (callers that detect
  * conflict state often rethrow {@link GitConflictError} instead).
  */
@@ -114,7 +114,7 @@ export async function execOrThrow(
   args: string[],
   path: string,
   errorMessage?: string,
-  kind: DyadErrorKind = DyadErrorKind.External,
+  kind: BrainErrorKind = BrainErrorKind.External,
 ): Promise<void> {
   const result = await execGit(args, path);
   if (result.exitCode !== 0) {
@@ -122,7 +122,7 @@ export async function execOrThrow(
     const error = errorMessage
       ? `${errorMessage}. ${errorDetails}`
       : `Git command failed: ${args.join(" ")}. ${errorDetails}`;
-    throw new DyadError(error, kind);
+    throw new BrainError(error, kind);
   }
 }
 

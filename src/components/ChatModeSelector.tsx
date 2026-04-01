@@ -11,10 +11,8 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 import { useSettings } from "@/hooks/useSettings";
-import { useFreeAgentQuota } from "@/hooks/useFreeAgentQuota";
 import { useMcp } from "@/hooks/useMcp";
 import type { ChatMode } from "@/lib/schemas";
-import { isDyadProEnabled } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { detectIsMac } from "@/hooks/useChatModeToggle";
 import { useRouterState } from "@tanstack/react-router";
@@ -22,7 +20,7 @@ import { toast } from "sonner";
 import { LocalAgentNewChatToast } from "./LocalAgentNewChatToast";
 import { useAtomValue } from "jotai";
 import { chatMessagesByIdAtom } from "@/atoms/chatAtoms";
-import { Hammer, Bot, MessageCircle, Lightbulb } from "lucide-react";
+import { Hammer, Bot, MessageCircle } from "lucide-react";
 
 function NewBadge() {
   return (
@@ -42,8 +40,7 @@ export function ChatModeSelector() {
 
   // Migration happens on read, so selectedChatMode will never be "agent"
   const selectedMode = settings?.selectedChatMode || "build";
-  const isProEnabled = settings ? isDyadProEnabled(settings) : false;
-  const { messagesRemaining, isQuotaExceeded } = useFreeAgentQuota();
+  // Pro is always active
   const { servers } = useMcp();
   const enabledMcpServersCount = servers.filter((s) => s.enabled).length;
 
@@ -86,10 +83,7 @@ export function ChatModeSelector() {
       case "ask":
         return "Ask";
       case "local-agent":
-        // Show "Basic Agent" for non-Pro users, "Agent" for Pro users
-        return isProEnabled ? "Agent" : "Basic Agent";
-      case "plan":
-        return "Plan";
+        return "Agent";
       default:
         return "Build";
     }
@@ -103,8 +97,6 @@ export function ChatModeSelector() {
         return <MessageCircle size={14} />;
       case "local-agent":
         return <Bot size={14} />;
-      case "plan":
-        return <Lightbulb size={14} />;
       default:
         return <Hammer size={14} />;
     }
@@ -128,9 +120,7 @@ export function ChatModeSelector() {
                     ? "text-foreground/80 hover:text-foreground hover:bg-muted/60"
                     : selectedMode === "ask"
                       ? "bg-purple-500/10 text-purple-600 hover:bg-purple-500/15 dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-500/20"
-                      : selectedMode === "plan"
-                        ? "bg-blue-500/10 text-blue-600 hover:bg-blue-500/15 dark:bg-blue-500/15 dark:text-blue-400 dark:hover:bg-blue-500/20"
-                        : "text-foreground/80 hover:text-foreground hover:bg-muted/60",
+                      : "text-foreground/80 hover:text-foreground hover:bg-muted/60",
                 )}
                 size="sm"
               />
@@ -148,51 +138,18 @@ export function ChatModeSelector() {
           </TooltipContent>
         </Tooltip>
         <SelectContent align="start">
-          {isProEnabled && (
-            <SelectItem value="local-agent">
-              <div className="flex flex-col items-start">
-                <div className="flex items-center gap-1.5">
-                  <Bot size={14} className="text-muted-foreground" />
-                  <span className="font-medium">Agent v2</span>
-                  <NewBadge />
-                </div>
-                <span className="text-xs text-muted-foreground ml-[22px]">
-                  Better at bigger tasks and debugging
-                </span>
-              </div>
-            </SelectItem>
-          )}
-          <SelectItem value="plan">
+          <SelectItem value="local-agent">
             <div className="flex flex-col items-start">
               <div className="flex items-center gap-1.5">
-                <Lightbulb size={14} className="text-blue-500" />
-                <span className="font-medium">Plan</span>
+                <Bot size={14} className="text-muted-foreground" />
+                <span className="font-medium">Agent</span>
                 <NewBadge />
               </div>
               <span className="text-xs text-muted-foreground ml-[22px]">
-                Design before you build
+                Better at bigger tasks and debugging
               </span>
             </div>
           </SelectItem>
-          {!isProEnabled && (
-            <SelectItem value="local-agent" disabled={isQuotaExceeded}>
-              <div className="flex flex-col items-start">
-                <div className="flex items-center gap-1.5">
-                  <Bot size={14} className="text-muted-foreground" />
-                  <span className="font-medium">Basic Agent</span>
-                  <span className="text-xs text-muted-foreground">
-                    ({isQuotaExceeded ? "0" : messagesRemaining}/5 remaining for
-                    today)
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground ml-[22px]">
-                  {isQuotaExceeded
-                    ? "Daily limit reached"
-                    : "Try our AI agent for free"}
-                </span>
-              </div>
-            </SelectItem>
-          )}
           <SelectItem value="build">
             <div className="flex flex-col items-start">
               <div className="flex items-center gap-1.5">

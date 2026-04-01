@@ -265,6 +265,29 @@ vi.mock("@/ipc/utils/mcp_manager", () => ({
   },
 }));
 
+vi.mock(
+  "@/pro/main/ipc/handlers/local_agent/brain_state_machine",
+  () => ({
+    BrainStateMachine: vi.fn().mockImplementation(() => ({
+      transition: vi.fn(),
+      getState: vi.fn(() => "IDLE"),
+      on: vi.fn(),
+      dispose: vi.fn(),
+    })),
+  }),
+);
+
+vi.mock(
+  "@/pro/main/ipc/handlers/local_agent/trajectory_recorder",
+  () => ({
+    TrajectoryRecorder: vi.fn().mockImplementation(() => ({
+      recordStep: vi.fn(),
+      release: vi.fn(),
+      lock: vi.fn(),
+    })),
+  }),
+);
+
 vi.mock("@/pro/main/ipc/handlers/local_agent/tool_definitions", () => ({
   TOOL_DEFINITIONS: [],
   buildAgentToolSet: vi.fn(() => ({})),

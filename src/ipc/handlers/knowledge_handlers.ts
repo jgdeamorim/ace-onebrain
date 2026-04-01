@@ -3,7 +3,7 @@
  * Provides renderer-accessible operations for listing, searching, and deleting KIs.
  */
 import { ipcMain } from "electron";
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 import { db } from "@/db";
 import { chats } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -31,7 +31,7 @@ export function registerKnowledgeHandlers() {
         with: { app: true },
       });
       if (!chat?.app) return [];
-      const appPath = getDyadAppPath(chat.app.path);
+      const appPath = getBrainAppPath(chat.app.path);
       const workspaceId = String(chat.app.id);
       // Return all items matching this workspace (empty query = all)
       return searchKnowledgeItems(appPath, workspaceId, "");
@@ -56,7 +56,7 @@ export function registerKnowledgeHandlers() {
           with: { app: true },
         });
         if (!chat?.app) return [];
-        const appPath = getDyadAppPath(chat.app.path);
+        const appPath = getBrainAppPath(chat.app.path);
         return searchKnowledgeItems(appPath, String(chat.app.id), query);
       } catch (err) {
         logger.warn("knowledge:search error:", err);
@@ -80,7 +80,7 @@ export function registerKnowledgeHandlers() {
           with: { app: true },
         });
         if (!chat?.app) return null;
-        const appPath = getDyadAppPath(chat.app.path);
+        const appPath = getBrainAppPath(chat.app.path);
         return loadKiContent(appPath, id);
       } catch (err) {
         logger.warn("knowledge:get-content error:", err);
@@ -104,7 +104,7 @@ export function registerKnowledgeHandlers() {
           with: { app: true },
         });
         if (!chat?.app) return { success: false };
-        const appPath = getDyadAppPath(chat.app.path);
+        const appPath = getBrainAppPath(chat.app.path);
         const success = deleteKnowledgeItem(appPath, String(chat.app.id), id);
         return { success };
       } catch (err) {

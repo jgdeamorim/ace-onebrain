@@ -30,9 +30,6 @@ import { updateTodosTool } from "./tools/update_todos";
 import { runTypeChecksTool } from "./tools/run_type_checks";
 import { grepTool } from "./tools/grep";
 import { codeSearchTool } from "./tools/code_search";
-import { planningQuestionnaireTool } from "./tools/planning_questionnaire";
-import { writePlanTool } from "./tools/write_plan";
-import { exitPlanTool } from "./tools/exit_plan";
 import { loadSkillTool } from "./tools/load_skill";
 import { createKnowledgeItemTool } from "./tools/create_knowledge_item";
 import { searchKnowledgeTool } from "./tools/search_knowledge";
@@ -48,7 +45,7 @@ import {
 } from "./tools/types";
 import { AgentToolConsent } from "@/lib/schemas";
 import { getSupabaseClientCode } from "@/supabase_admin/supabase_context";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 // Combined tool definitions array
 export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   writeFileTool,
@@ -74,10 +71,6 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   generateImageTool,
   updateTodosTool,
   runTypeChecksTool,
-  // Plan mode tools
-  planningQuestionnaireTool,
-  writePlanTool,
-  exitPlanTool,
   // ADR-002: Skills
   loadSkillTool,
   // ADR-003: Knowledge Items
@@ -260,9 +253,9 @@ export async function requireAgentToolConsent(
 
   if (current === "always") return true;
   if (current === "never")
-    throw new DyadError(
+    throw new BrainError(
       "Should not ask for consent for a tool marked as 'never'",
-      DyadErrorKind.Internal,
+      BrainErrorKind.Internal,
     );
 
   // Ask renderer for a decision via event bridge
@@ -342,9 +335,9 @@ function convertToolResultForAiSdk(
   if (typeof result === "string") {
     return { type: "text", value: result };
   }
-  throw new DyadError(
+  throw new BrainError(
     `Unsupported tool result type: ${typeof result}`,
-    DyadErrorKind.Internal,
+    BrainErrorKind.Internal,
   );
 }
 
@@ -354,11 +347,6 @@ export interface BuildAgentToolSetOptions {
    * Used for read-only modes like "ask" mode.
    */
   readOnly?: boolean;
-  /**
-   * If true, only include tools that are allowed in plan mode.
-   * Plan mode has access to read-only tools plus planning-specific tools.
-   */
-  planModeOnly?: boolean;
   /**
    * If true, exclude Pro-only tools.
    * Used for basic agent mode where some tools may not be available.
@@ -394,22 +382,6 @@ function trackFileEditTool(
 }
 
 /**
- * Tools that should ONLY be available in plan mode (excluded from normal agent mode).
- * Note: planning_questionnaire is intentionally omitted so it's available in pro agent mode too.
- */
-const PLAN_MODE_ONLY_TOOLS = new Set(["write_plan", "exit_plan"]);
-
-/**
- * Planning-specific tools that are allowed in plan mode despite modifying state.
- * Superset of PLAN_MODE_ONLY_TOOLS plus tools that participate in planning
- * but are also available in normal (pro) agent mode.
- */
-const PLANNING_SPECIFIC_TOOLS = new Set([
-  ...PLAN_MODE_ONLY_TOOLS,
-  "planning_questionnaire",
-]);
-
-/**
  * Tools only available in Pro agent mode (excluded from basic agent mode).
  */
 const PRO_AGENT_ONLY_TOOLS = new Set<string>();
@@ -426,20 +398,6 @@ export function buildAgentToolSet(
   for (const tool of TOOL_DEFINITIONS) {
     const consent = getAgentToolConsent(tool.name);
     if (consent === "never") {
-      continue;
-    }
-
-    // In plan mode, skip state-modifying tools unless they're planning-specific
-    if (
-      options.planModeOnly &&
-      tool.modifiesState &&
-      !PLANNING_SPECIFIC_TOOLS.has(tool.name)
-    ) {
-      continue;
-    }
-
-    // Skip plan-mode-only tools when NOT in plan mode
-    if (!options.planModeOnly && PLAN_MODE_ONLY_TOOLS.has(tool.name)) {
       continue;
     }
 
@@ -471,9 +429,9 @@ export function buildAgentToolSet(
             inputPreview: tool.getConsentPreview?.(processedArgs) ?? null,
           });
           if (!allowed) {
-            throw new DyadError(
+            throw new BrainError(
               `User denied permission for ${tool.name}`,
-              DyadErrorKind.UserCancelled,
+              BrainErrorKind.UserCancelled,
             );
           }
 
@@ -489,7 +447,7 @@ export function buildAgentToolSet(
             error instanceof Error ? error.message : String(error);
 
           ctx.onXmlComplete(
-            `<dyad-output type="error" message="Tool '${tool.name}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorMessage)}</dyad-output>`,
+            `<brain-output type="error" message="Tool '${tool.name}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorMessage)}</brain-output>`,
           );
           throw error;
         }

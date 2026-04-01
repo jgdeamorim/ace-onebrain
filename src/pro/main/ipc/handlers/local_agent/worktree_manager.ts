@@ -68,7 +68,7 @@ export class WorktreeManager {
   }
 
   private worktreeDir(appPath: string, cycleId: string): string {
-    return path.join(appPath, ".dyad", "worktrees", cycleId);
+    return path.join(appPath, ".brain", "worktrees", cycleId);
   }
 
   private redisKey(cycleId: string): string {
@@ -160,7 +160,7 @@ export class WorktreeManager {
   /**
    * Startup cleanup (M47: robust algorithm).
    * 1. git worktree prune
-   * 2. List dirs in .dyad/worktrees/
+   * 2. List dirs in .brain/worktrees/
    * 3. Compare with `git worktree list --porcelain`
    * 4. rm -rf any dir not in Git's official list
    * 5. Process pending_cleanup list from Redis
@@ -184,7 +184,7 @@ export class WorktreeManager {
         );
 
         // Delete orphaned dirs not in Git's list
-        const worktreesDir = path.join(appPath, ".dyad", "worktrees");
+        const worktreesDir = path.join(appPath, ".brain", "worktrees");
         if (fs.existsSync(worktreesDir)) {
           for (const entry of fs.readdirSync(worktreesDir)) {
             const fullPath = path.join(worktreesDir, entry);

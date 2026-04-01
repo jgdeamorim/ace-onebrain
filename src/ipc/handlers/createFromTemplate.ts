@@ -6,7 +6,7 @@ import { gitClone, getCurrentCommitHash } from "../utils/git_utils";
 import { readSettings } from "@/main/settings";
 import { getTemplateOrThrow } from "../utils/template_utils";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("createFromTemplate");
 
@@ -28,9 +28,9 @@ export async function createFromTemplate({
 
   const template = await getTemplateOrThrow(templateId);
   if (!template.githubUrl) {
-    throw new DyadError(
+    throw new BrainError(
       `Template ${templateId} has no GitHub URL`,
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
   const repoCachePath = await cloneRepo(template.githubUrl);
@@ -40,15 +40,15 @@ export async function createFromTemplate({
 async function cloneRepo(repoUrl: string): Promise<string> {
   const url = new URL(repoUrl);
   if (url.protocol !== "https:") {
-    throw new DyadError(
+    throw new BrainError(
       "Repository URL must use HTTPS.",
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
   if (url.hostname !== "github.com") {
-    throw new DyadError(
+    throw new BrainError(
       "Repository URL must be a github.com URL.",
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   }
 
@@ -93,7 +93,7 @@ async function cloneRepo(repoUrl: string): Promise<string> {
       const response = await fetch(apiUrl, {
         method: "GET",
         headers: {
-          "User-Agent": "Dyad", // GitHub API requires this
+          "User-Agent": "OneBrain", // GitHub API requires this
           Accept: "application/vnd.github.v3+json",
         },
       });
@@ -107,9 +107,9 @@ async function cloneRepo(repoUrl: string): Promise<string> {
       const commitData = await response.json();
       const remoteSha = commitData.sha;
       if (!remoteSha) {
-        throw new DyadError(
+        throw new BrainError(
           "SHA not found in GitHub API response.",
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 

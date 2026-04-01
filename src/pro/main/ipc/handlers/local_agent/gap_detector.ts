@@ -218,7 +218,7 @@ async function writeGapSnapshot(appPath: string, snapshot: GapSnapshot): Promise
 
   // Try Redis via ACE gateway first (port 6379)
   try {
-    // Use ioredis/redis if available, otherwise write to .dyad/
+    // Use ioredis/redis if available, otherwise write to .brain/
     const { createClient } = await import("redis");
     const client = createClient({ url: "redis://127.0.0.1:6379" });
     await client.connect();
@@ -231,11 +231,11 @@ async function writeGapSnapshot(appPath: string, snapshot: GapSnapshot): Promise
     // Redis unavailable — fallback to filesystem
   }
 
-  // Filesystem fallback: .dyad/gaps/snapshot.json
-  const gapDir = path.join(appPath, ".dyad", "gaps");
+  // Filesystem fallback: .brain/gaps/snapshot.json
+  const gapDir = path.join(appPath, ".brain", "gaps");
   fs.mkdirSync(gapDir, { recursive: true });
   fs.writeFileSync(path.join(gapDir, "snapshot.json"), json, "utf-8");
-  logger.debug("gap_detector: snapshot written to .dyad/gaps/snapshot.json (Redis unavailable)");
+  logger.debug("gap_detector: snapshot written to .brain/gaps/snapshot.json (Redis unavailable)");
 }
 
 // ─── Gap detection rules ─────────────────────────────────────────────────────
@@ -502,7 +502,7 @@ export async function readGapSnapshot(appPath: string): Promise<GapSnapshot | nu
 
   // Filesystem fallback
   try {
-    const snapshotFile = path.join(appPath, ".dyad", "gaps", "snapshot.json");
+    const snapshotFile = path.join(appPath, ".brain", "gaps", "snapshot.json");
     const json = fs.readFileSync(snapshotFile, "utf-8");
     return JSON.parse(json) as GapSnapshot;
   } catch {

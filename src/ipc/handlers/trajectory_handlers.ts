@@ -1,7 +1,7 @@
 import { ipcMain } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 import { db } from "@/db";
 import { apps, chats } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -37,14 +37,14 @@ async function resolveAppPathForChat(chatId: number): Promise<string | null> {
     return null;
   }
 
-  return getDyadAppPath(app.path);
+  return getBrainAppPath(app.path);
 }
 
 /**
- * Returns the `.dyad/trajectories` directory for the given resolved app path.
+ * Returns the `.brain/trajectories` directory for the given resolved app path.
  */
 function trajectoriesDir(resolvedAppPath: string): string {
-  return path.join(resolvedAppPath, ".dyad", "trajectories");
+  return path.join(resolvedAppPath, ".brain", "trajectories");
 }
 
 /**

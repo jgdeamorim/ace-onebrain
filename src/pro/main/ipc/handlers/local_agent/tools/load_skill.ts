@@ -33,7 +33,7 @@ export const loadSkillTool: ToolDefinition<{ skillName: string }> = {
     const skill = manifest.skills.find((s) => s.frontmatter.name === skillName);
 
     if (!skill) {
-      return `<dyad-skill-loaded name="${skillName}" status="not-found">Skill "${skillName}" not found in manifest.</dyad-skill-loaded>`;
+      return `<brain-skill-loaded name="${skillName}" status="not-found">Skill "${skillName}" not found in manifest.</brain-skill-loaded>`;
     }
 
     if (skill.content.length > MAX_TOOL_OUTPUT_CHARS) {
@@ -46,14 +46,14 @@ export const loadSkillTool: ToolDefinition<{ skillName: string }> = {
         skill.content.slice(0, half) +
         "\n…[middle-truncated]…\n" +
         skill.content.slice(-half);
-      return `<dyad-skill-loaded name="${skillName}" status="loaded">\n${truncated}\n</dyad-skill-loaded>`;
+      return `<brain-skill-loaded name="${skillName}" status="loaded">\n${truncated}\n</brain-skill-loaded>`;
     }
 
-    return `<dyad-skill-loaded name="${skillName}" status="loaded">\n${skill.content}\n</dyad-skill-loaded>`;
+    return `<brain-skill-loaded name="${skillName}" status="loaded">\n${skill.content}\n</brain-skill-loaded>`;
   },
 
   buildXml({ skillName }, isComplete) {
     if (!skillName) return undefined;
-    return `<dyad-skill-loaded name="${skillName}" status="${isComplete ? "loaded" : "loading"}"/>`;
+    return `<brain-skill-loaded name="${skillName}" status="${isComplete ? "loaded" : "loading"}"/>`;
   },
 };

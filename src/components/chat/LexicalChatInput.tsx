@@ -306,7 +306,7 @@ export function LexicalChatInput({
   onSubmit,
   onPaste,
   excludeCurrentApp,
-  placeholder = "Ask Dyad to build...",
+  placeholder = "Ask OneBrain to build...",
   disabled = false,
   disableSendButton,
   messageHistory = [],

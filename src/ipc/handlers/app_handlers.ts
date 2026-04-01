@@ -10,12 +10,12 @@ import { systemContracts } from "../types/system";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  getDyadAppPath,
-  getDefaultDyadAppsDirectory,
+  getBrainAppPath,
+  getDefaultBrainAppsDirectory,
   isAppLocationAccessible,
   getUserDataPath,
-  getDyadAppsBaseDirectory,
-  invalidateDyadAppsBaseDirectoryCache,
+  getBrainAppsBaseDirectory,
+  invalidateBrainAppsBaseDirectoryCache,
 } from "../../paths/paths";
 import { ChildProcess, spawn } from "node:child_process";
 import { promises as fsPromises } from "node:fs";
@@ -75,7 +75,7 @@ import {
   MAX_FILE_SEARCH_SIZE,
   RIPGREP_EXCLUDED_GLOBS,
 } from "../utils/ripgrep_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("app_handlers");
 const handle = createLoggedHandler(logger);
@@ -354,7 +354,7 @@ function listenToProcess({
     // This is a hacky heuristic to pick up when drizzle is asking for user
     // to select from one of a few choices. We automatically pick the first
     // option because it's usually a good default choice. We guard this with
-    // isNeon because: 1) only Neon apps (for the official Dyad templates) should
+    // isNeon because: 1) only Neon apps (for the official OneBrain templates) should
     // get this template and 2) it's safer to do this with Neon apps because
     // their databases have point in time restore built-in.
     if (isNeon && message.includes("created or renamed from another")) {
@@ -398,7 +398,7 @@ function listenToProcess({
         ) {
           enqueueAppOutput(event.sender, {
             type: "stdout",
-            message: `[dyad-proxy-server]started=[${appInfo.proxyUrl}] original=[${originalUrl}]`,
+            message: `[brain-proxy-server]started=[${appInfo.proxyUrl}] original=[${originalUrl}]`,
             appId,
           });
           return;
@@ -419,7 +419,7 @@ function listenToProcess({
             }
             enqueueAppOutput(event.sender, {
               type: "stdout",
-              message: `[dyad-proxy-server]started=[${proxyUrl}] original=[${originalUrl}]`,
+              message: `[brain-proxy-server]started=[${proxyUrl}] original=[${originalUrl}]`,
               appId,
             });
           },
@@ -494,7 +494,7 @@ async function executeAppInDocker({
   installCommand?: string | null;
   startCommand?: string | null;
 }): Promise<void> {
-  const containerName = `dyad-app-${appId}`;
+  const containerName = `brain-app-${appId}`;
 
   // First, check if Docker is available
   try {
@@ -539,7 +539,7 @@ async function executeAppInDocker({
   }
 
   // Create a Dockerfile in the app directory if it doesn't exist
-  const dockerfilePath = path.join(appPath, "Dockerfile.dyad");
+  const dockerfilePath = path.join(appPath, "Dockerfile.brain");
   if (!fs.existsSync(dockerfilePath)) {
     const dockerfileContent = `FROM node:22-alpine
 
@@ -551,9 +551,9 @@ RUN npm install -g pnpm
       await fsPromises.writeFile(dockerfilePath, dockerfileContent, "utf-8");
     } catch (error) {
       logger.error(`Failed to create Dockerfile for app ${appId}:`, error);
-      throw new DyadError(
+      throw new BrainError(
         `Failed to create Dockerfile: ${error}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
   }
@@ -561,7 +561,7 @@ RUN npm install -g pnpm
   // Build the Docker image
   const buildProcess = spawn(
     "docker",
-    ["build", "-f", "Dockerfile.dyad", "-t", `dyad-app-${appId}`, "."],
+    ["build", "-f", "Dockerfile.brain", "-t", `brain-app-${appId}`, "."],
     {
       cwd: appPath,
       stdio: "pipe",
@@ -600,12 +600,12 @@ RUN npm install -g pnpm
       "-v",
       `${appPath}:/app`,
       "-v",
-      `dyad-pnpm-${appId}:/app/.pnpm-store`,
+      `brain-pnpm-${appId}:/app/.pnpm-store`,
       "-e",
       "PNPM_STORE_PATH=/app/.pnpm-store",
       "-w",
       "/app",
-      `dyad-app-${appId}`,
+      `brain-app-${appId}`,
       "sh",
       "-c",
       getCommand({ appId, installCommand, startCommand }),
@@ -844,14 +844,14 @@ async function searchAppFilesWithRipgrep({
 }
 
 export function registerAppHandlers() {
-  createTypedHandler(systemContracts.restartDyad, async () => {
+  createTypedHandler(systemContracts.restartOneBrain, async () => {
     app.relaunch();
     app.quit();
   });
 
   createTypedHandler(appContracts.createApp, async (_, params) => {
     const appPath = params.name;
-    const fullAppPath = getDyadAppPath(appPath);
+    const fullAppPath = getBrainAppPath(appPath);
 
     if (!isAppLocationAccessible(fullAppPath)) {
       throw new Error(
@@ -860,9 +860,9 @@ export function registerAppHandlers() {
     }
 
     if (fs.existsSync(fullAppPath)) {
-      throw new DyadError(
+      throw new BrainError(
         `App already exists at: ${fullAppPath}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     // Create a new app
@@ -897,7 +897,7 @@ export function registerAppHandlers() {
     // Create initial commit
     const commitHash = await gitCommit({
       path: fullAppPath,
-      message: "Init Dyad app",
+      message: "Init OneBrain app",
     });
 
     // Update chat with initial commit hash
@@ -923,9 +923,9 @@ export function registerAppHandlers() {
     });
 
     if (existingApp) {
-      throw new DyadError(
+      throw new BrainError(
         `An app named "${newAppName}" already exists.`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -935,11 +935,11 @@ export function registerAppHandlers() {
     });
 
     if (!originalApp) {
-      throw new DyadError("Original app not found.", DyadErrorKind.NotFound);
+      throw new BrainError("Original app not found.", BrainErrorKind.NotFound);
     }
 
-    const originalAppPath = getDyadAppPath(originalApp.path);
-    const newAppPath = getDyadAppPath(newAppName);
+    const originalAppPath = getBrainAppPath(originalApp.path);
+    const newAppPath = getBrainAppPath(newAppName);
 
     if (!isAppLocationAccessible(newAppPath)) {
       throw new Error(
@@ -962,9 +962,9 @@ export function registerAppHandlers() {
       );
     } catch (error) {
       logger.error("Failed to copy app directory:", error);
-      throw new DyadError(
+      throw new BrainError(
         "Failed to copy app directory.",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -978,7 +978,7 @@ export function registerAppHandlers() {
       // Create initial commit
       await gitCommit({
         path: newAppPath,
-        message: "Init Dyad app",
+        message: "Init OneBrain app",
       });
     }
 
@@ -1008,11 +1008,11 @@ export function registerAppHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
     // Get app files
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
     let files: string[] = [];
 
     try {
@@ -1060,7 +1060,7 @@ export function registerAppHandlers() {
     });
     const appsWithResolvedPath = allApps.map((app) => ({
       ...app,
-      resolvedPath: getDyadAppPath(app.path),
+      resolvedPath: getBrainAppPath(app.path),
     }));
     return {
       apps: appsWithResolvedPath,
@@ -1074,19 +1074,19 @@ export function registerAppHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
     const fullPath = path.join(appPath, filePath);
 
     // Check if the path is within the app directory (security check)
     if (!fullPath.startsWith(appPath)) {
-      throw new DyadError("Invalid file path", DyadErrorKind.Validation);
+      throw new BrainError("Invalid file path", BrainErrorKind.Validation);
     }
 
     if (!fs.existsSync(fullPath)) {
-      throw new DyadError("File not found", DyadErrorKind.NotFound);
+      throw new BrainError("File not found", BrainErrorKind.NotFound);
     }
 
     try {
@@ -1094,7 +1094,7 @@ export function registerAppHandlers() {
       return contents;
     } catch (error) {
       logger.error(`Error reading file ${filePath} for app ${appId}:`, error);
-      throw new DyadError("Failed to read file", DyadErrorKind.External);
+      throw new BrainError("Failed to read file", BrainErrorKind.External);
     }
   });
 
@@ -1121,7 +1121,7 @@ export function registerAppHandlers() {
         if (appInfo?.proxyUrl && appInfo?.originalUrl) {
           safeSend(event.sender, "app:output", {
             type: "stdout",
-            message: `[dyad-proxy-server]started=[${appInfo.proxyUrl}] original=[${appInfo.originalUrl}]`,
+            message: `[brain-proxy-server]started=[${appInfo.proxyUrl}] original=[${appInfo.originalUrl}]`,
             appId,
           });
         }
@@ -1133,12 +1133,12 @@ export function registerAppHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
       logger.debug(`Starting app ${appId} in path ${app.path}`);
 
-      const appPath = getDyadAppPath(app.path);
+      const appPath = getBrainAppPath(app.path);
       try {
         // There may have been a previous run that left a process on this port.
         await cleanUpPort(getAppPort(appId));
@@ -1161,9 +1161,9 @@ export function registerAppHandlers() {
         ) {
           runningApps.delete(appId);
         }
-        throw new DyadError(
+        throw new BrainError(
           `Failed to run app ${appId}: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
     });
@@ -1212,9 +1212,9 @@ export function registerAppHandlers() {
         );
         // Attempt cleanup even if an error occurred during the stop process
         removeAppIfCurrentProcess(appId, process);
-        throw new DyadError(
+        throw new BrainError(
           `Failed to stop app ${appId}: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
     });
@@ -1246,10 +1246,10 @@ export function registerAppHandlers() {
         });
 
         if (!app) {
-          throw new DyadError("App not found", DyadErrorKind.NotFound);
+          throw new BrainError("App not found", BrainErrorKind.NotFound);
         }
 
-        const appPath = getDyadAppPath(app.path);
+        const appPath = getBrainAppPath(app.path);
 
         // Remove node_modules if requested
         if (removeNodeModules) {
@@ -1273,12 +1273,12 @@ export function registerAppHandlers() {
           // If running in Docker mode, also remove container volumes so deps reinstall freshly
           if (runtimeMode === "docker") {
             logger.log(
-              `Docker mode detected for app ${appId}. Removing Docker volumes dyad-pnpm-${appId}...`,
+              `Docker mode detected for app ${appId}. Removing Docker volumes brain-pnpm-${appId}...`,
             );
             try {
               await removeDockerVolumesForApp(appId);
               logger.log(
-                `Removed Docker volumes for app ${appId} (dyad-pnpm-${appId}).`,
+                `Removed Docker volumes for app ${appId} (brain-pnpm-${appId}).`,
               );
             } catch (e) {
               // Best-effort cleanup; log and continue
@@ -1319,15 +1319,15 @@ export function registerAppHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
     const fullPath = path.join(appPath, filePath);
 
     // Check if the path is within the app directory (security check)
     if (!fullPath.startsWith(appPath)) {
-      throw new DyadError("Invalid file path", DyadErrorKind.Validation);
+      throw new BrainError("Invalid file path", BrainErrorKind.Validation);
     }
 
     if (app.neonProjectId && app.neonDevelopmentBranchId) {
@@ -1362,9 +1362,9 @@ export function registerAppHandlers() {
       }
     } catch (error: any) {
       logger.error(`Error writing file ${filePath} for app ${appId}:`, error);
-      throw new DyadError(
+      throw new BrainError(
         `Failed to write file: ${error.message}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -1428,7 +1428,7 @@ export function registerAppHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
       // Stop the app if it's running
@@ -1452,14 +1452,14 @@ export function registerAppHandlers() {
         // Note: Associated chats will cascade delete
       } catch (error: any) {
         logger.error(`Error deleting app ${appId} from database:`, error);
-        throw new DyadError(
+        throw new BrainError(
           `Failed to delete app from database: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
       // Delete app files
-      const appPath = getDyadAppPath(app.path);
+      const appPath = getBrainAppPath(app.path);
       try {
         await fsPromises.rm(appPath, { recursive: true, force: true });
       } catch (error: any) {
@@ -1483,9 +1483,9 @@ export function registerAppHandlers() {
           .limit(1);
 
         if (result.length === 0) {
-          throw new DyadError(
+          throw new BrainError(
             `App with ID ${appId} not found.`,
-            DyadErrorKind.NotFound,
+            BrainErrorKind.NotFound,
           );
         }
 
@@ -1511,9 +1511,9 @@ export function registerAppHandlers() {
           `Error in add-to-favorite handler for app ID ${appId}:`,
           error,
         );
-        throw new DyadError(
+        throw new BrainError(
           `Failed to toggle favorite status: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
     });
@@ -1529,7 +1529,7 @@ export function registerAppHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
       const pathChanged = appPath !== app.path;
@@ -1562,18 +1562,18 @@ export function registerAppHandlers() {
       });
 
       if (nameConflict && nameConflict.id !== appId) {
-        throw new DyadError(
+        throw new BrainError(
           `An app with the name '${appName}' already exists`,
-          DyadErrorKind.Conflict,
+          BrainErrorKind.Conflict,
         );
       }
 
       // If the current path is absolute, preserve the directory and only change the folder name
       // Otherwise, resolve the new path using the default base path
-      const currentResolvedPath = getDyadAppPath(app.path);
+      const currentResolvedPath = getBrainAppPath(app.path);
       const newAppPath = path.isAbsolute(app.path)
         ? path.join(path.dirname(app.path), appPath)
-        : getDyadAppPath(appPath);
+        : getBrainAppPath(appPath);
 
       let hasPathConflict = false;
       if (pathChanged) {
@@ -1582,14 +1582,14 @@ export function registerAppHandlers() {
           if (existingApp.id === appId) {
             return false;
           }
-          return getDyadAppPath(existingApp.path) === newAppPath;
+          return getBrainAppPath(existingApp.path) === newAppPath;
         });
       }
 
       if (hasPathConflict) {
-        throw new DyadError(
+        throw new BrainError(
           `An app with the path '${newAppPath}' already exists`,
-          DyadErrorKind.Conflict,
+          BrainErrorKind.Conflict,
         );
       }
 
@@ -1613,9 +1613,9 @@ export function registerAppHandlers() {
         try {
           // Check if destination directory already exists
           if (fs.existsSync(newAppPath)) {
-            throw new DyadError(
+            throw new BrainError(
               `Destination path '${newAppPath}' already exists`,
-              DyadErrorKind.Conflict,
+              BrainErrorKind.Conflict,
             );
           }
 
@@ -1647,9 +1647,9 @@ export function registerAppHandlers() {
               );
             }
           }
-          throw new DyadError(
+          throw new BrainError(
             `Failed to move app files: ${error.message}`,
-            DyadErrorKind.External,
+            BrainErrorKind.External,
           );
         }
 
@@ -1699,9 +1699,9 @@ export function registerAppHandlers() {
         }
 
         logger.error(`Error updating app ${appId} in database:`, error);
-        throw new DyadError(
+        throw new BrainError(
           `Failed to update app in database: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
     });
@@ -1727,7 +1727,7 @@ export function registerAppHandlers() {
     // it allows us to do the deletion last after removing the database
     const allAppPaths = await db.select({ appPath: apps.path }).from(apps);
     // To resolve app paths later
-    const basePath = getDyadAppsBaseDirectory();
+    const basePath = getBrainAppsBaseDirectory();
     logger.log("deleting database...");
     // 1. Drop the database by deleting the SQLite file
     const dbPath = getDatabasePath();
@@ -1750,7 +1750,7 @@ export function registerAppHandlers() {
       logger.log(`Settings file deleted: ${settingsPath}`);
     }
     // Reset base directory cache to default, because settings are gone anyway
-    invalidateDyadAppsBaseDirectoryCache();
+    invalidateBrainAppsBaseDirectoryCache();
     logger.log("settings deleted.");
     // 3. Remove all app files recursively
     // Doing this last because it's the most time-consuming and the least important
@@ -1758,7 +1758,7 @@ export function registerAppHandlers() {
     logger.log("removing all app files...");
     // Delete any app paths that were in the database before we deleted it
     for (const { appPath } of allAppPaths) {
-      // We don't rely on getDyadAppPath here because we've already cleared the settings
+      // We don't rely on getBrainAppPath here because we've already cleared the settings
       const resolvedAppPath = path.isAbsolute(appPath)
         ? appPath
         : path.join(basePath, appPath);
@@ -1767,12 +1767,12 @@ export function registerAppHandlers() {
         force: true,
       });
     }
-    const dyadAppPath = getDefaultDyadAppsDirectory();
-    // Delete the default `dyad-apps` folder, even if the user no longer uses it
-    if (fs.existsSync(dyadAppPath)) {
-      await fsPromises.rm(dyadAppPath, { recursive: true, force: true });
+    const brainAppPath = getDefaultBrainAppsDirectory();
+    // Delete the default `brain-apps` folder, even if the user no longer uses it
+    if (fs.existsSync(brainAppPath)) {
+      await fsPromises.rm(brainAppPath, { recursive: true, force: true });
       // Recreate the base directory
-      await fsPromises.mkdir(dyadAppPath, { recursive: true });
+      await fsPromises.mkdir(brainAppPath, { recursive: true });
     }
     logger.log("all app files removed.");
     logger.log("reset all complete.");
@@ -1792,19 +1792,19 @@ export function registerAppHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
 
     return withLock(appId, async () => {
       try {
         // Check if the old branch exists
         const branches = await gitListBranches({ path: appPath });
         if (!branches.includes(oldBranchName)) {
-          throw new DyadError(
+          throw new BrainError(
             `Branch '${oldBranchName}' not found.`,
-            DyadErrorKind.NotFound,
+            BrainErrorKind.NotFound,
           );
         }
 
@@ -1841,26 +1841,26 @@ export function registerAppHandlers() {
   createTypedHandler(appContracts.respondToAppInput, async (_, params) => {
     const { appId, response } = params;
     if (response !== "y" && response !== "n") {
-      throw new DyadError(
+      throw new BrainError(
         `Invalid response: ${response}`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     const appInfo = runningApps.get(appId);
 
     if (!appInfo) {
-      throw new DyadError(
+      throw new BrainError(
         `App ${appId} is not running`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
     const { process } = appInfo;
 
     if (!process.stdin) {
-      throw new DyadError(
+      throw new BrainError(
         `App ${appId} process has no stdin available`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -1870,9 +1870,9 @@ export function registerAppHandlers() {
       logger.debug(`Sent response '${response}' to app ${appId} stdin`);
     } catch (error: any) {
       logger.error(`Error sending response to app ${appId}:`, error);
-      throw new DyadError(
+      throw new BrainError(
         `Failed to send response to app: ${error.message}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
   });
@@ -1889,10 +1889,10 @@ export function registerAppHandlers() {
     });
 
     if (!appRecord) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
-    const appPath = getDyadAppPath(appRecord.path);
+    const appPath = getBrainAppPath(appRecord.path);
 
     // Search file contents with ripgrep
     const contentMatches = await searchAppFilesWithRipgrep({
@@ -2028,7 +2028,7 @@ export function registerAppHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
     const trimmedInstall = installCommand?.trim() || null;
@@ -2056,16 +2056,16 @@ export function registerAppHandlers() {
     const { appId, parentDirectory } = params;
 
     if (!parentDirectory) {
-      throw new DyadError(
+      throw new BrainError(
         "No destination folder provided.",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
     if (!path.isAbsolute(parentDirectory)) {
-      throw new DyadError(
+      throw new BrainError(
         "Please select an absolute destination folder.",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -2077,10 +2077,10 @@ export function registerAppHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
-      const currentResolvedPath = getDyadAppPath(app.path);
+      const currentResolvedPath = getBrainAppPath(app.path);
       // Extract app folder name from current path (works for both absolute and relative paths)
       const appFolderName = path.basename(
         path.isAbsolute(app.path) ? app.path : currentResolvedPath,
@@ -2104,7 +2104,7 @@ export function registerAppHandlers() {
       const conflict = allApps.some(
         (existingApp) =>
           existingApp.id !== appId &&
-          getDyadAppPath(existingApp.path) === nextResolvedPath,
+          getBrainAppPath(existingApp.path) === nextResolvedPath,
       );
 
       if (conflict) {
@@ -2140,9 +2140,9 @@ export function registerAppHandlers() {
           await stopAppByInfo(appId, appInfo);
         } catch (error: any) {
           logger.error(`Error stopping app ${appId} before moving:`, error);
-          throw new DyadError(
+          throw new BrainError(
             `Failed to stop app before moving: ${error.message}`,
-            DyadErrorKind.External,
+            BrainErrorKind.External,
           );
         }
       }
@@ -2195,9 +2195,9 @@ export function registerAppHandlers() {
           `Error moving app files from ${currentResolvedPath} to ${nextResolvedPath}:`,
           error,
         );
-        throw new DyadError(
+        throw new BrainError(
           `Failed to move app files: ${error.message}`,
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
     });

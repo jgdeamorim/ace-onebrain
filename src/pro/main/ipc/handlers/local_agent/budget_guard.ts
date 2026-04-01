@@ -4,7 +4,7 @@ import type { RedisClientType } from "redis";
 // ─── Model pricing table (M47 conf=0.91, 2026-04-01) ─────────────────────────
 //
 // Costs in USD per 1 token (not per 1M — avoids float multiplication errors).
-// Source: .dyad/code-map/provider-pricing-2026-04.json
+// Source: .brain/code-map/provider-pricing-2026-04.json
 //
 // IMPORTANT for o4-mini:
 //   reasoning tokens are billed as OUTPUT but are NOT in response.text.

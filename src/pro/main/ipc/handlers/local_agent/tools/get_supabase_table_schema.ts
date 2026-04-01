@@ -6,7 +6,7 @@ import {
   escapeXmlContent,
 } from "./types";
 import { getSupabaseTableSchema } from "../../../../../../supabase_admin/supabase_context";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const getSupabaseTableSchemaSchema = z.object({
   tableName: z
@@ -34,9 +34,9 @@ export const getSupabaseTableSchemaTool: ToolDefinition<
 
   execute: async (args, ctx: AgentContext) => {
     if (!ctx.supabaseProjectId) {
-      throw new DyadError(
+      throw new BrainError(
         "Supabase is not connected to this app",
-        DyadErrorKind.Precondition,
+        BrainErrorKind.Precondition,
       );
     }
 
@@ -44,7 +44,7 @@ export const getSupabaseTableSchemaTool: ToolDefinition<
       ? ` table="${escapeXmlAttr(args.tableName)}"`
       : "";
     ctx.onXmlStream(
-      `<dyad-supabase-table-schema${tableAttr}></dyad-supabase-table-schema>`,
+      `<brain-supabase-table-schema${tableAttr}></brain-supabase-table-schema>`,
     );
 
     const schema = await getSupabaseTableSchema({
@@ -54,7 +54,7 @@ export const getSupabaseTableSchemaTool: ToolDefinition<
     });
 
     ctx.onXmlComplete(
-      `<dyad-supabase-table-schema${tableAttr}>\n${escapeXmlContent(schema)}\n</dyad-supabase-table-schema>`,
+      `<brain-supabase-table-schema${tableAttr}>\n${escapeXmlContent(schema)}\n</brain-supabase-table-schema>`,
     );
 
     return schema;

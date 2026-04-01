@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ToolDefinition, AgentContext, escapeXmlContent } from "./types";
 import { getSupabaseProjectInfo } from "../../../../../../supabase_admin/supabase_context";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const getSupabaseProjectInfoSchema = z.object({
   includeDbFunctions: z
@@ -26,14 +26,14 @@ export const getSupabaseProjectInfoTool: ToolDefinition<
 
   execute: async (args, ctx: AgentContext) => {
     if (!ctx.supabaseProjectId) {
-      throw new DyadError(
+      throw new BrainError(
         "Supabase is not connected to this app",
-        DyadErrorKind.Precondition,
+        BrainErrorKind.Precondition,
       );
     }
 
     ctx.onXmlStream(
-      "<dyad-supabase-project-info></dyad-supabase-project-info>",
+      "<brain-supabase-project-info></brain-supabase-project-info>",
     );
 
     const info = await getSupabaseProjectInfo({
@@ -43,7 +43,7 @@ export const getSupabaseProjectInfoTool: ToolDefinition<
     });
 
     ctx.onXmlComplete(
-      `<dyad-supabase-project-info>\n${escapeXmlContent(info)}\n</dyad-supabase-project-info>`,
+      `<brain-supabase-project-info>\n${escapeXmlContent(info)}\n</brain-supabase-project-info>`,
     );
 
     return info;

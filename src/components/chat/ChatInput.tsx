@@ -31,7 +31,6 @@ import {
   selectedChatIdAtom,
   pendingAgentConsentsAtom,
   agentTodosByChatIdAtom,
-  needsFreshPlanChatAtom,
 } from "@/atoms/chatAtoms";
 import { atom, useAtom, useSetAtom, useAtomValue } from "jotai";
 import { useStreamChat } from "@/hooks/useStreamChat";
@@ -64,7 +63,6 @@ import { ChatInputControls } from "../ChatInputControls";
 import { ChatErrorBox } from "./ChatErrorBox";
 import { AgentConsentBanner } from "./AgentConsentBanner";
 import { TodoList } from "./TodoList";
-import { QuestionnaireInput } from "./QuestionnaireInput";
 import { QueuedMessagesList } from "./QueuedMessagesList";
 import {
   selectedComponentsPreviewAtom,
@@ -104,8 +102,6 @@ import { useRouter } from "@tanstack/react-router";
 import { showError as showErrorToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useVoiceToText } from "@/hooks/useVoiceToText";
-import { isDyadProEnabled } from "@/lib/schemas";
-
 const showTokenBarAtom = atom(false);
 
 export function ChatInput({ chatId }: { chatId?: number }) {
@@ -244,7 +240,8 @@ export function ChatInput({ chatId }: { chatId?: number }) {
   }, [chatId, messagesById]);
 
   const { userBudget } = useUserBudgetInfo();
-  const isProEnabled = settings ? isDyadProEnabled(settings) : false;
+  // Pro is always active
+  const isProEnabled = true;
 
   const handleTranscription = useCallback(
     (text: string) => {
@@ -258,25 +255,6 @@ export function ChatInput({ chatId }: { chatId?: number }) {
     onTranscription: handleTranscription,
     onError: (message) => showErrorToast(message),
   });
-
-  const [needsFreshPlanChat, setNeedsFreshPlanChat] = useAtom(
-    needsFreshPlanChatAtom,
-  );
-
-  // Detect transition to plan mode from another mode in a chat with messages
-  const prevModeRef = useRef(settings?.selectedChatMode);
-  useEffect(() => {
-    const prevMode = prevModeRef.current;
-    const currentMode = settings?.selectedChatMode;
-    prevModeRef.current = currentMode;
-
-    if (prevMode && prevMode !== "plan" && currentMode === "plan") {
-      const messages = chatId ? (messagesById.get(chatId) ?? []) : [];
-      if (messages.length > 0) {
-        setNeedsFreshPlanChat(true);
-      }
-    }
-  }, [settings?.selectedChatMode, chatId, messagesById, setNeedsFreshPlanChat]);
 
   // Token counting for context limit banner
   const { result: tokenCountResult } = useCountTokens(
@@ -319,7 +297,7 @@ export function ChatInput({ chatId }: { chatId?: number }) {
     setVisualEditingSelectedComponent(null);
     if (previewIframeRef?.contentWindow) {
       previewIframeRef.contentWindow.postMessage(
-        { type: "clear-dyad-component-overlays" },
+        { type: "clear-brain-component-overlays" },
         "*",
       );
     }
@@ -468,29 +446,6 @@ export function ChatInput({ chatId }: { chatId?: number }) {
       });
     }
 
-    // If switching to plan mode from another mode in a chat with messages,
-    // create a new chat for a clean context.
-    if (needsFreshPlanChat && settings?.selectedChatMode === "plan" && appId) {
-      setInputValue("");
-      setNeedsFreshPlanChat(false);
-
-      const newChatId = await ipc.chat.createChat(appId);
-      setSelectedChatId(newChatId);
-      navigate({ to: "/chat", search: { id: newChatId } });
-      queryClient.invalidateQueries({ queryKey: queryKeys.chats.all });
-      showInfo("We've switched you to a new chat for a clean context");
-
-      await streamMessage({
-        prompt: promptWithImages,
-        chatId: newChatId,
-        attachments,
-        redo: false,
-      });
-      clearAttachments();
-      posthog.capture("chat:submit", { chatMode: settings?.selectedChatMode });
-      return;
-    }
-
     const currentInput = promptWithImages;
 
     // Use all selected components for multi-component editing
@@ -526,7 +481,7 @@ export function ChatInput({ chatId }: { chatId?: number }) {
         // Clear overlays in the preview iframe
         if (previewIframeRef?.contentWindow) {
           previewIframeRef.contentWindow.postMessage(
-            { type: "clear-dyad-component-overlays" },
+            { type: "clear-brain-component-overlays" },
             "*",
           );
         }
@@ -543,7 +498,7 @@ export function ChatInput({ chatId }: { chatId?: number }) {
     // Clear overlays in the preview iframe
     if (previewIframeRef?.contentWindow) {
       previewIframeRef.contentWindow.postMessage(
-        { type: "clear-dyad-component-overlays" },
+        { type: "clear-brain-component-overlays" },
         "*",
       );
     }
@@ -674,7 +629,6 @@ export function ChatInput({ chatId }: { chatId?: number }) {
         <ChatErrorBox
           onDismiss={dismissError}
           error={error}
-          isDyadProEnabled={settings.enableDyadPro ?? false}
           onStartNewChat={handleNewChat}
         />
       )}
@@ -708,9 +662,6 @@ export function ChatInput({ chatId }: { chatId?: number }) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          {/* Show active questionnaire if exists */}
-          <QuestionnaireInput />
-
           {/* Show todo list if there are todos for this chat */}
           {chatTodos.length > 0 && <TodoList todos={chatTodos} />}
           {/* Show agent consent banner if there's a pending consent request */}
@@ -812,7 +763,7 @@ export function ChatInput({ chatId }: { chatId?: number }) {
                 // Deactivate component selector in iframe
                 if (previewIframeRef?.contentWindow) {
                   previewIframeRef.contentWindow.postMessage(
-                    { type: "deactivate-dyad-component-selector" },
+                    { type: "deactivate-brain-component-selector" },
                     "*",
                   );
                 }
@@ -826,7 +777,7 @@ export function ChatInput({ chatId }: { chatId?: number }) {
                     render={
                       <button
                         onClick={() => {
-                          ipc.system.openExternalUrl("https://dyad.sh/pro");
+                          ipc.system.openExternalUrl("#");
                         }}
                         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                       />
@@ -872,14 +823,14 @@ export function ChatInput({ chatId }: { chatId?: number }) {
               onChange={setInputValue}
               onSubmit={handleSubmit}
               onPaste={handlePaste}
-              placeholder={t("askDyadToBuild")}
+              placeholder={t("askBrainToBuild")}
               excludeCurrentApp={true}
               disableSendButton={disableSendButton}
               messageHistory={userMessageHistory}
             />
 
             {/* Voice-to-text button */}
-            {isProEnabled ? (
+            {true && (
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -916,26 +867,6 @@ export function ChatInput({ chatId }: { chatId?: number }) {
                     : isTranscribing
                       ? t("transcribing", "Transcribing...")
                       : t("voiceToText", "Voice to text")}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      onClick={() =>
-                        ipc.system.openExternalUrl("https://dyad.sh/pro")
-                      }
-                      aria-label={t("voiceToTextPro", "Voice to text (Pro)")}
-                      className="px-2 py-2 mb-0.5 text-muted-foreground hover:text-primary rounded-lg transition-colors duration-150 cursor-pointer relative"
-                    />
-                  }
-                >
-                  <Mic size={20} />
-                  <Lock size={10} className="absolute -top-0.5 -right-0.5" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t("voiceToTextRequiresPro", "Voice to text (requires Pro)")}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -1083,7 +1014,7 @@ function WriteCodeProperlyButton() {
       return;
     }
     streamMessage({
-      prompt: `Write the code in the previous message in the correct format using \`<dyad-write>\` tags!`,
+      prompt: `Write the code in the previous message in the correct format using \`<brain-write>\` tags!`,
       chatId,
       redo: false,
     });

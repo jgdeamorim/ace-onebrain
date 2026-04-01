@@ -3,7 +3,7 @@ import { readSettings } from "../../main/settings";
 import git from "isomorphic-git";
 import fs from "node:fs";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type {
   GitBaseParams,
   GitBranchRenameParams,
@@ -22,7 +22,7 @@ export async function gitListBranches({
     const result = await execGit(["branch", "--list"], path);
 
     if (result.exitCode !== 0) {
-      throw new DyadError(result.stderr.toString(), DyadErrorKind.Conflict);
+      throw new BrainError(result.stderr.toString(), BrainErrorKind.Conflict);
     }
     // Parse output:
     // e.g. "* main\n  feature/login"
@@ -49,7 +49,7 @@ export async function gitListRemoteBranches({
     const result = await execGit(["branch", "-r", "--list"], path);
 
     if (result.exitCode !== 0) {
-      throw new DyadError(result.stderr.toString(), DyadErrorKind.Conflict);
+      throw new BrainError(result.stderr.toString(), BrainErrorKind.Conflict);
     }
     // Parse output:
     // e.g. "  origin/main\n  origin/feature/login\n  upstream/develop"
@@ -89,7 +89,7 @@ export async function gitRenameBranch({
     // git branch -m oldBranch newBranch
     const result = await execGit(["branch", "-m", oldBranch, newBranch], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(result.stderr.toString(), DyadErrorKind.Conflict);
+      throw new BrainError(result.stderr.toString(), BrainErrorKind.Conflict);
     }
   } else {
     // isomorphic-git does not have a renameBranch function.
@@ -140,9 +140,9 @@ export async function gitCurrentBranch({
     // Dugite version
     const result = await execGit(["branch", "--show-current"], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get current branch: ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     const branch = result.stdout.trim() || null;
@@ -175,10 +175,10 @@ export async function gitCreateBranch({
   // isomorphic-git: branch creation uses the current HEAD; it does not honor "from"
   // in the same way as native `git branch <name> <from>`.
   if (from !== "HEAD") {
-    throw new DyadError(
+    throw new BrainError(
       `gitCreateBranch: 'from' is not supported when native git is disabled (from=${from}). ` +
         `Branches would be created from HEAD instead.`,
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
   await git.branch({
@@ -212,9 +212,9 @@ export async function gitDeleteBranch({
 export async function gitRebaseAbort({ path }: GitBaseParams): Promise<void> {
   const settings = readSettings();
   if (!settings.enableNativeGit) {
-    throw new DyadError(
+    throw new BrainError(
       "Rebase controls require native Git. Enable native Git in settings.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 
@@ -226,9 +226,9 @@ export async function gitRebaseContinue({
 }: GitBaseParams): Promise<void> {
   const settings = readSettings();
   if (!settings.enableNativeGit) {
-    throw new DyadError(
+    throw new BrainError(
       "Rebase controls require native Git. Enable native Git in settings.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 
@@ -251,9 +251,9 @@ export async function gitRebase({
 }): Promise<void> {
   const settings = readSettings();
   if (!settings.enableNativeGit) {
-    throw new DyadError(
+    throw new BrainError(
       "Rebase requires native Git. Enable native Git in settings.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 
@@ -270,9 +270,9 @@ export async function gitRebase({
 export async function gitMergeAbort({ path }: GitBaseParams): Promise<void> {
   const settings = readSettings();
   if (!settings.enableNativeGit) {
-    throw new DyadError(
+    throw new BrainError(
       "Merge abort requires native Git. Enable native Git in settings.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 

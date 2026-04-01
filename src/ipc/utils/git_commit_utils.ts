@@ -9,7 +9,7 @@ import { promises as fsPromises } from "node:fs";
 import pathModule from "node:path";
 import log from "electron-log";
 import { normalizePath } from "../../../shared/normalizePath";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type {
   GitBaseParams,
   GitFileParams,
@@ -38,9 +38,9 @@ export async function gitCommit({
     // Get the new commit hash
     const result = await execGit(["rev-parse", "HEAD"], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get commit hash: ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.stdout.trim();
@@ -81,9 +81,9 @@ export async function gitStageToRevert({
     // Get the current HEAD commit hash
     const currentHeadResult = await execGit(["rev-parse", "HEAD"], path);
     if (currentHeadResult.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get current commit: ${currentHeadResult.stderr.trim() || currentHeadResult.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -97,15 +97,15 @@ export async function gitStageToRevert({
     // Safety: refuse to run if the work-tree isn't clean.
     const statusResult = await execGit(["status", "--porcelain"], path);
     if (statusResult.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get status: ${statusResult.stderr.trim() || statusResult.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     if (statusResult.stdout.trim() !== "") {
-      throw new DyadError(
+      throw new BrainError(
         "Cannot revert: working tree has uncommitted changes.",
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -255,10 +255,10 @@ export async function gitReset({ path }: GitBaseParams): Promise<void> {
     // For isomorphic-git, resetting the index is complex and not directly supported
     // This is a fallback - in practice, this should rarely be needed when native git is disabled
     // If needed, users can manually reset via command line or enable native git
-    throw new DyadError(
+    throw new BrainError(
       "gitReset: Resetting the staging area is not fully supported when native git is disabled. " +
         "Please enable native git or manually unstage files using 'git reset HEAD'.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 }

@@ -26,7 +26,7 @@ import {
 } from "../utils/git_utils";
 import * as schema from "../../db/schema";
 import fs from "node:fs";
-import { getDyadAppPath, isAppLocationAccessible } from "../../paths/paths";
+import { getBrainAppPath, isAppLocationAccessible } from "../../paths/paths";
 import { db } from "../../db";
 import { apps } from "../../db/schema";
 import { eq } from "drizzle-orm";
@@ -38,7 +38,7 @@ import { withLock } from "../utils/lock_utils";
 import { createTypedHandler } from "./base";
 import { githubContracts } from "../types/github";
 import type { CloneRepoParams, CloneRepoResult } from "../types/github";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("github_handlers");
 
@@ -137,9 +137,9 @@ export async function prepareLocalBranch({
 }) {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app) {
-    throw new DyadError("App not found", DyadErrorKind.NotFound);
+    throw new BrainError("App not found", BrainErrorKind.NotFound);
   }
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
   const targetBranch = branch || "main";
 
   try {
@@ -425,9 +425,9 @@ async function pollForAccessToken(event: IpcMainInvokeEvent) {
           break;
       }
     } else {
-      throw new DyadError(
+      throw new BrainError(
         `Unknown response structure: ${JSON.stringify(data)}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
   } catch (error) {
@@ -555,7 +555,7 @@ async function handleListGithubRepos(): Promise<
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     // Fetch user's repositories
@@ -583,7 +583,7 @@ async function handleListGithubRepos(): Promise<
       private: repo.private,
     }));
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to list repos:", err);
     throw new Error(err.message || "Failed to list GitHub repositories.");
   }
@@ -599,7 +599,7 @@ async function handleGetRepoBranches(
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     // Fetch repository branches
@@ -626,7 +626,7 @@ async function handleGetRepoBranches(
       commit: { sha: branch.commit.sha },
     }));
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to get repo branches:", err);
     throw new Error(err.message || "Failed to get repository branches.");
   }
@@ -691,7 +691,7 @@ async function handleCreateRepo(
   const settings = readSettings();
   const accessToken = settings.githubAccessToken?.value;
   if (!accessToken) {
-    throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+    throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
   }
   // If org is empty, create for the authenticated user
   let owner = org;
@@ -796,7 +796,7 @@ async function handleConnectToExistingRepo(
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     // Verify the repository exists and user has access
@@ -833,7 +833,7 @@ async function handleConnectToExistingRepo(
     // Store org, repo, and branch in the app's DB row
     await updateAppGithubRepo({ appId, org: owner, repo, branch });
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to connect to existing repo:", err);
     throw new Error(err.message || "Failed to connect to existing repository.");
   }
@@ -856,18 +856,18 @@ async function handlePushToGithub(
   const settings = readSettings();
   const accessToken = settings.githubAccessToken?.value;
   if (!accessToken) {
-    throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+    throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
   }
 
   // Get app info from DB
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app || !app.githubOrg || !app.githubRepo) {
-    throw new DyadError(
+    throw new BrainError(
       "App is not linked to a GitHub repo.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
   const branch = app.githubBranch || "main";
 
   // Set up remote URL with token
@@ -948,7 +948,7 @@ async function handleAbortRebase(
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app) throw new Error("App not found");
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
 
   await gitRebaseAbort({ path: appPath });
 }
@@ -959,7 +959,7 @@ async function handleContinueRebase(
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app) throw new Error("App not found");
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
 
   await gitRebaseContinue({ path: appPath });
 }
@@ -971,16 +971,16 @@ async function handleRebaseFromGithub(
   const settings = readSettings();
   const accessToken = settings.githubAccessToken?.value;
   if (!accessToken) {
-    throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+    throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
   }
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app || !app.githubOrg || !app.githubRepo) {
-    throw new DyadError(
+    throw new BrainError(
       "App is not linked to a GitHub repo.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
   const branch = app.githubBranch || "main";
 
   // Set up remote URL with token
@@ -1032,7 +1032,7 @@ async function handleGetGitState(
 ): Promise<{ mergeInProgress: boolean; rebaseInProgress: boolean }> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app) throw new Error("App not found");
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
 
   const mergeInProgress = isGitMergeInProgress({ path: appPath });
   const rebaseInProgress = isGitRebaseInProgress({ path: appPath });
@@ -1048,14 +1048,14 @@ async function handleListCollaborators(
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
     if (!app || !app.githubOrg || !app.githubRepo) {
-      throw new DyadError(
+      throw new BrainError(
         "App is not linked to a GitHub repo.",
-        DyadErrorKind.Precondition,
+        BrainErrorKind.Precondition,
       );
     }
 
@@ -1082,7 +1082,7 @@ async function handleListCollaborators(
       permissions: c.permissions,
     }));
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to list collaborators:", err);
     throw new Error(err.message || "Failed to list collaborators.");
   }
@@ -1096,12 +1096,12 @@ async function handleInviteCollaborator(
     // Validate username
     const trimmedUsername = username.trim();
     if (!trimmedUsername) {
-      throw new DyadError("Username cannot be empty.", DyadErrorKind.External);
+      throw new BrainError("Username cannot be empty.", BrainErrorKind.External);
     }
     if (trimmedUsername.length > 39) {
-      throw new DyadError(
+      throw new BrainError(
         "GitHub username cannot exceed 39 characters.",
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     // Single character usernames must be alphanumeric only
@@ -1123,14 +1123,14 @@ async function handleInviteCollaborator(
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
     if (!app || !app.githubOrg || !app.githubRepo) {
-      throw new DyadError(
+      throw new BrainError(
         "App is not linked to a GitHub repo.",
-        DyadErrorKind.Precondition,
+        BrainErrorKind.Precondition,
       );
     }
 
@@ -1157,7 +1157,7 @@ async function handleInviteCollaborator(
       );
     }
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to invite collaborator:", err);
     throw new Error(err.message || "Failed to invite collaborator.");
   }
@@ -1171,14 +1171,14 @@ async function handleRemoveCollaborator(
     const settings = readSettings();
     const accessToken = settings.githubAccessToken?.value;
     if (!accessToken) {
-      throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+      throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
     }
 
     const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
     if (!app || !app.githubOrg || !app.githubRepo) {
-      throw new DyadError(
+      throw new BrainError(
         "App is not linked to a GitHub repo.",
-        DyadErrorKind.Precondition,
+        BrainErrorKind.Precondition,
       );
     }
 
@@ -1201,7 +1201,7 @@ async function handleRemoveCollaborator(
       );
     }
   } catch (err: any) {
-    if (err instanceof DyadError) throw err;
+    if (err instanceof BrainError) throw err;
     logger.error("[GitHub Handler] Failed to remove collaborator:", err);
     throw new Error(err.message || "Failed to remove collaborator.");
   }
@@ -1213,7 +1213,7 @@ async function handleGetMergeConflicts(
 ): Promise<string[]> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app) throw new Error("App not found");
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
 
   const conflicts = await gitGetMergeConflicts({ path: appPath });
   return conflicts;
@@ -1231,7 +1231,7 @@ async function handleDisconnectGithubRepo(
   });
 
   if (!app) {
-    throw new DyadError("App not found", DyadErrorKind.NotFound);
+    throw new BrainError("App not found", BrainErrorKind.NotFound);
   }
 
   // Update app in database to remove GitHub repo, org, and branch
@@ -1287,7 +1287,7 @@ async function handleCloneRepoFromUrl(
       return { error: `An app named "${finalAppName}" already exists.` };
     }
 
-    const appPath = getDyadAppPath(finalAppName);
+    const appPath = getBrainAppPath(finalAppName);
 
     if (!isAppLocationAccessible(appPath)) {
       throw new Error(

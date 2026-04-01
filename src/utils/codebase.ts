@@ -43,9 +43,9 @@ const ALLOWED_EXTENSIONS = [
   ".gradle",
   ".swift",
   // Edge cases
-  // https://github.com/dyad-sh/dyad/issues/880
+  // #/issues/880
   ".py",
-  // https://github.com/dyad-sh/dyad/issues/1221
+  // #/issues/1221
   ".php",
 ];
 
@@ -54,7 +54,7 @@ const ALLOWED_EXTENSIONS = [
 // people don't have their gitignore setup correctly so we want to
 // be conservative and never include these directories.
 //
-// ex: https://github.com/dyad-sh/dyad/issues/727
+// ex: #/issues/727
 const EXCLUDED_DIRS = [
   "node_modules",
   ".git",
@@ -377,9 +377,9 @@ async function formatFile({
   try {
     // Check if we should read file contents
     if (!shouldReadFileContents({ filePath, normalizedRelativePath })) {
-      return `<dyad-file path="${normalizedRelativePath}">
+      return `<brain-file path="${normalizedRelativePath}">
 ${OMITTED_FILE_CONTENT}
-</dyad-file>
+</brain-file>
 
 `;
     }
@@ -387,23 +387,23 @@ ${OMITTED_FILE_CONTENT}
     const content = await readFileWithCache(filePath, virtualFileSystem);
 
     if (content == null) {
-      return `<dyad-file path="${normalizedRelativePath}">
+      return `<brain-file path="${normalizedRelativePath}">
 // Error reading file
-</dyad-file>
+</brain-file>
 
 `;
     }
 
-    return `<dyad-file path="${normalizedRelativePath}">
+    return `<brain-file path="${normalizedRelativePath}">
 ${content}
-</dyad-file>
+</brain-file>
 
 `;
   } catch (error) {
     logger.error(`Error reading file: ${filePath}`, error);
-    return `<dyad-file path="${normalizedRelativePath}">
+    return `<brain-file path="${normalizedRelativePath}">
 // Error reading file: ${error}
-</dyad-file>
+</brain-file>
 
 `;
   }
@@ -442,8 +442,8 @@ export async function extractCodebase({
   files: CodebaseFile[];
 }> {
   const settings = readSettings();
-  const isSmartContextEnabled =
-    settings?.enableDyadPro && settings?.enableProSmartFilesContextMode;
+  // Pro always active
+  const isSmartContextEnabled = settings?.enableProSmartFilesContextMode;
 
   try {
     await fsAsync.access(appPath);

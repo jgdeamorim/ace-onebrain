@@ -1,6 +1,6 @@
 import log from "electron-log";
 import { z } from "zod";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type {
   LanguageModel,
   LanguageModelProvider,
@@ -28,15 +28,15 @@ const DEFAULT_CACHE_TTL_MS = 60 * 60 * 1000;
 const FALLBACK_CACHE_TTL_MS = 30 * 1000;
 
 function getRemoteLanguageModelCatalogUrl() {
-  if (process.env.DYAD_LANGUAGE_MODEL_CATALOG_URL) {
-    return process.env.DYAD_LANGUAGE_MODEL_CATALOG_URL;
+  if (process.env.BRAIN_LANGUAGE_MODEL_CATALOG_URL) {
+    return process.env.BRAIN_LANGUAGE_MODEL_CATALOG_URL;
   }
 
   if (process.env.E2E_TEST_BUILD === "true" && process.env.FAKE_LLM_PORT) {
     return `http://localhost:${process.env.FAKE_LLM_PORT}/api/language-model-catalog`;
   }
 
-  return "https://api.dyad.sh/v1/language-model-catalog";
+  return "https://api.#/v1/language-model-catalog";
 }
 
 export type { ThemeGenerationModelOption };
@@ -70,13 +70,13 @@ const CatalogModelSchema = z.object({
 });
 
 const KNOWN_BUILTIN_MODEL_ALIASES = [
-  "dyad/theme-generator/google",
-  "dyad/theme-generator/anthropic",
-  "dyad/theme-generator/openai",
-  "dyad/auto/openai",
-  "dyad/auto/anthropic",
-  "dyad/auto/google",
-  "dyad/help-bot/default",
+  "brain/theme-generator/google",
+  "brain/theme-generator/anthropic",
+  "brain/theme-generator/openai",
+  "brain/auto/openai",
+  "brain/auto/anthropic",
+  "brain/auto/google",
+  "brain/help-bot/default",
 ] as const;
 
 export type BuiltinModelAlias = (typeof KNOWN_BUILTIN_MODEL_ALIASES)[number];
@@ -128,9 +128,9 @@ let builtinCatalogFetchPromise: Promise<BuiltinLanguageModelCatalog> | null =
   null;
 
 const DEFAULT_THEME_GENERATION_OPTIONS: ThemeGenerationModelOption[] = [
-  { id: "dyad/theme-generator/google", label: "Google" },
-  { id: "dyad/theme-generator/anthropic", label: "Anthropic" },
-  { id: "dyad/theme-generator/openai", label: "OpenAI" },
+  { id: "brain/theme-generator/google", label: "Google" },
+  { id: "brain/theme-generator/anthropic", label: "Anthropic" },
+  { id: "brain/theme-generator/openai", label: "OpenAI" },
 ];
 
 function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
@@ -170,7 +170,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
     modelsByProvider,
     aliases: [
       {
-        id: "dyad/theme-generator/google",
+        id: "brain/theme-generator/google",
         resolvedModel: {
           providerId: "google",
           apiName: GEMINI_3_1_PRO_PREVIEW,
@@ -179,7 +179,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "theme-generation",
       },
       {
-        id: "dyad/theme-generator/anthropic",
+        id: "brain/theme-generator/anthropic",
         resolvedModel: {
           providerId: "anthropic",
           apiName: OPUS_4_6,
@@ -188,7 +188,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "theme-generation",
       },
       {
-        id: "dyad/theme-generator/openai",
+        id: "brain/theme-generator/openai",
         resolvedModel: {
           providerId: "openai",
           apiName: GPT_5_2_MODEL_NAME,
@@ -197,7 +197,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "theme-generation",
       },
       {
-        id: "dyad/auto/openai",
+        id: "brain/auto/openai",
         resolvedModel: {
           providerId: "openai",
           apiName: GPT_5_2_MODEL_NAME,
@@ -206,7 +206,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "auto-mode",
       },
       {
-        id: "dyad/auto/anthropic",
+        id: "brain/auto/anthropic",
         resolvedModel: {
           providerId: "anthropic",
           apiName: SONNET_4_6,
@@ -215,7 +215,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "auto-mode",
       },
       {
-        id: "dyad/auto/google",
+        id: "brain/auto/google",
         resolvedModel: {
           providerId: "google",
           apiName: GEMINI_3_FLASH,
@@ -224,7 +224,7 @@ function buildFallbackCatalog(): BuiltinLanguageModelCatalog {
         purpose: "auto-mode",
       },
       {
-        id: "dyad/help-bot/default",
+        id: "brain/help-bot/default",
         resolvedModel: {
           providerId: "openai",
           apiName: GPT_5_NANO,
@@ -328,9 +328,9 @@ async function fetchRemoteCatalog(): Promise<BuiltinLanguageModelCatalog | null>
     });
 
     if (!response.ok) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to fetch language model catalog: ${response.status} ${response.statusText}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 

@@ -39,7 +39,7 @@ const MAX_FILES_PER_RUN = 200;
 const BACKGROUND_INDEX_INTERVAL_MS = 5 * 60_000;
 
 /** State file for incremental runs. */
-const INDEXER_STATE_FILE = ".dyad/entity_indexer_state.json";
+const INDEXER_STATE_FILE = ".brain/entity_indexer_state.json";
 
 /** File extensions to parse. */
 const PARSEABLE_EXTENSIONS = new Set([".ts", ".tsx"]);
@@ -50,7 +50,7 @@ const SKIP_DIRS = new Set([
   ".git",
   "dist",
   "out",
-  ".dyad",
+  ".brain",
   "__mocks__",
 ]);
 

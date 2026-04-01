@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { promises as fsPromises } from "node:fs";
 import pathModule from "node:path";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import type {
   GitBaseParams,
   GitFileParams,
@@ -24,9 +24,9 @@ export async function getCurrentCommitHash({
   if (settings.enableNativeGit) {
     const result = await execGit(["rev-parse", ref], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to resolve ref '${ref}': ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.stdout.trim();
@@ -49,9 +49,9 @@ export async function isGitStatusClean({
     const result = await execGit(["status", "--porcelain"], path);
 
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get status: ${result.stderr}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -76,9 +76,9 @@ export async function hasStagedChanges({
     // git diff --cached --quiet exits with 1 if there are staged changes, 0 if none
     const result = await execGit(["diff", "--cached", "--quiet"], path);
     if (result.exitCode !== 0 && result.exitCode !== 1) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to check staged changes: ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.exitCode === 1;
@@ -97,9 +97,9 @@ export async function getGitUncommittedFiles({
   if (settings.enableNativeGit) {
     const result = await execGit(["status", "--porcelain"], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get uncommitted files: ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.stdout
@@ -126,9 +126,9 @@ export async function getGitUncommittedFilesWithStatus({
   if (settings.enableNativeGit) {
     const result = await execGit(["status", "--porcelain"], path);
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get uncommitted files: ${result.stderr.trim() || result.stdout.trim()}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.stdout
@@ -215,7 +215,7 @@ export async function gitIsIgnored({
     if (result.exitCode === 1) return false;
 
     // Other exit codes are actual errors
-    throw new DyadError(result.stderr.toString(), DyadErrorKind.Conflict);
+    throw new BrainError(result.stderr.toString(), BrainErrorKind.Conflict);
   } else {
     // isomorphic-git version
     return await git.isIgnored({
@@ -241,9 +241,9 @@ export async function gitGetMergeConflicts({
       exitCode: number;
     };
     if (result.exitCode !== 0) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get merge conflicts: ${result.stderr}`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     return result.stdout
@@ -253,9 +253,9 @@ export async function gitGetMergeConflicts({
       .filter((s) => s.length > 0);
   }
   //throw error("gitGetMergeConflicts requires native Git. Enable native Git in settings.");
-  throw new DyadError(
+  throw new BrainError(
     "Git conflict detection requires native Git. Enable native Git in settings.",
-    DyadErrorKind.Precondition,
+    BrainErrorKind.Precondition,
   );
 }
 

@@ -34,7 +34,7 @@ export interface KnowledgeSummaryIndex {
 // ─── Paths ────────────────────────────────────────────────────────────────────
 
 function knowledgeDir(appPath: string): string {
-  return path.join(appPath, ".dyad", "knowledge");
+  return path.join(appPath, ".brain", "knowledge");
 }
 
 function summariesPath(appPath: string): string {
