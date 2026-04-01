@@ -1,0 +1,56 @@
+groups:
+  - name: onebrain_cost
+    rules:
+      - alert: DailyBudgetWarning
+        expr: onebrain_budget_utilization{period="daily"} > 0.80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OneBrain: 80% do budget diário atingido"
+          description: "Utilização atual: {{ $value | humanizePercentage }}"
+
+      - alert: DailyBudgetCritical
+        expr: onebrain_budget_utilization{period="daily"} > 0.95
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OneBrain: budget diário quase esgotado (>95%)"
+
+  - name: onebrain_quality
+    rules:
+      - alert: DiffScoreDegrading
+        expr: avg_over_time(onebrain_diff_score_histogram[1h]) < 0.75
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OneBrain: qualidade de geração abaixo de 0.75 na última hora"
+          description: "Score médio: {{ $value }}"
+
+      - alert: ModelCircuitOpen
+        expr: increase(onebrain_model_errors_total[1m]) > 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OneBrain: circuit breaker aberto para {{ $labels.model }}"
+
+  - name: onebrain_infra
+    rules:
+      - alert: QdrantDown
+        expr: up{job="qdrant"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Qdrant offline — semantic memory indisponível"
+
+      - alert: RedisDown
+        expr: up{job="onebrain-app"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OneBrain metrics endpoint offline"

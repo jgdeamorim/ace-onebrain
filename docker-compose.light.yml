@@ -1,27 +1,31 @@
 version: "3.9"
 
-# OneBrain — Infrastructure Stack (Light)
-# Serviços de memória para o sistema multi-modelo do OneBrain.
-# Design: minimal footprint, volumes persistentes, portas locais only.
+# OneBrain — Infrastructure Stack
+# Memória semântica + estado + observabilidade para o pipeline multi-modelo.
 #
 # Uso:
 #   docker compose -f docker-compose.light.yml up -d
 #   docker compose -f docker-compose.light.yml down
+#   docker compose -f docker-compose.light.yml logs -f
 #
-# MCP servers configurados em: .agents/mcp/mcp-config.json
+# Health checks:
+#   curl http://localhost:6333/healthz      # Qdrant
+#   docker exec onebrain-redis redis-cli ping
+#   curl http://localhost:9090/-/healthy    # Prometheus
+#   curl http://localhost:3000/api/health   # Grafana
+#   curl http://localhost:4318/health       # OTel Collector
 
 services:
 
-  # ─── Qdrant ────────────────────────────────────────────────────────────────
-  # Memória semântica: KIs, skills matching, diff semântico cross-session.
-  # Coleções: knowledge_items, skills_manifest, generation_history
+  # ─── MEMÓRIA ─────────────────────────────────────────────────────────────────
+
   onebrain-qdrant:
     image: qdrant/qdrant:v1.9.2
     container_name: onebrain-qdrant
     restart: unless-stopped
     ports:
-      - "127.0.0.1:6333:6333"   # HTTP REST API (MCP + browser)
-      - "127.0.0.1:6334:6334"   # gRPC (opcional)
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
     volumes:
       - onebrain-qdrant-data:/qdrant/storage
     environment:
@@ -35,9 +39,6 @@ services:
       timeout: 5s
       retries: 3
 
-  # ─── Redis ─────────────────────────────────────────────────────────────────
-  # Estado em tempo real: brain state pub/sub, worktree status, session cache.
-  # Keys: ace:worktree:*, ace:brain:state:*, ace:cache:prompt:*
   onebrain-redis:
     image: redis:7.2-alpine
     container_name: onebrain-redis
@@ -60,28 +61,110 @@ services:
       timeout: 3s
       retries: 3
 
+  # ─── OBSERVABILIDADE ─────────────────────────────────────────────────────────
+
+  onebrain-otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.98.0
+    container_name: onebrain-otel
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4317:4317"    # gRPC receiver
+      - "127.0.0.1:4318:4318"    # HTTP receiver
+      - "127.0.0.1:8889:8889"    # Prometheus exporter
+    volumes:
+      - ./config/otel-collector.yaml:/etc/otel/config.yaml:ro
+    command: ["--config=/etc/otel/config.yaml"]
+    mem_limit: 128m
+    cpus: "0.25"
+    depends_on:
+      onebrain-prometheus:
+        condition: service_started
+
+  onebrain-prometheus:
+    image: prom/prometheus:v2.51.2
+    container_name: onebrain-prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/alerting-rules.yml:/etc/prometheus/alerting-rules.yml:ro
+      - onebrain-prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    mem_limit: 256m
+    cpus: "0.25"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  onebrain-alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: onebrain-alertmanager
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - onebrain-alertmanager-data:/alertmanager
+    mem_limit: 64m
+    cpus: "0.1"
+
+  onebrain-grafana:
+    image: grafana/grafana:10.4.2
+    container_name: onebrain-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"    # 3001 para não colidir com Next.js
+    volumes:
+      - onebrain-grafana-data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: onebrain
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://localhost:3001"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    mem_limit: 256m
+    cpus: "0.25"
+    depends_on:
+      - onebrain-prometheus
+
 volumes:
   onebrain-qdrant-data:
     name: onebrain-qdrant-data
   onebrain-redis-data:
     name: onebrain-redis-data
+  onebrain-prometheus-data:
+    name: onebrain-prometheus-data
+  onebrain-alertmanager-data:
+    name: onebrain-alertmanager-data
+  onebrain-grafana-data:
+    name: onebrain-grafana-data
 
-# ─── Notas de uso ─────────────────────────────────────────────────────────────
+# ─── Notas ───────────────────────────────────────────────────────────────────
 #
-# Verificar saúde:
-#   curl http://localhost:6333/healthz        # Qdrant
-#   docker exec onebrain-redis redis-cli ping # Redis
+# Langfuse: usar Langfuse Cloud (https://cloud.langfuse.com) em v1.
+#   Keys via keytar (secrets_manager.ts) — nunca em .env.
+#   Self-hosted opcional: requer PostgreSQL + ClickHouse (stack separado).
 #
-# Qdrant collections iniciais (rodar após up):
-#   POST http://localhost:6333/collections/knowledge_items
-#   POST http://localhost:6333/collections/skills_manifest
-#   POST http://localhost:6333/collections/generation_history
+# Qdrant collections: inicializadas por scripts/init-qdrant.ts no startup.
+#   Schema em docs/schemas/qdrant-collections.yaml.
 #
-# Redis namespaces:
-#   ace:worktree:<cycleId>:*  → estado de worktrees por ciclo
-#   ace:brain:state:<chatId>  → brain state pub/sub
-#   ace:cache:prompt:<hash>   → cache de prompts idênticos (TTL 20min)
-#   ace:diff:score:<cycleId>  → score parcial por dimensão
+# Grafana dashboards: provisioning em config/grafana/provisioning/
+#   Dashboard: "OneBrain — Model Quality & Cost" (custo + diff_score + worktrees)
 #
-# MCP config (para o Dyad):
-#   .agents/mcp/mcp-config.json → aponta para localhost:6333 e localhost:6379
+# Portas locais only (127.0.0.1) — nenhum serviço exposto externamente.
+#
+# Footprint total em idle:
+#   Qdrant:       ~150MB RAM
+#   Redis:        ~10MB RAM
+#   OTel:         ~30MB RAM
+#   Prometheus:   ~80MB RAM
+#   Alertmanager: ~20MB RAM
+#   Grafana:      ~80MB RAM
+#   Total:        ~370MB RAM
