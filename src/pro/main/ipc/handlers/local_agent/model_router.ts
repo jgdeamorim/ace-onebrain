@@ -11,6 +11,7 @@
  */
 
 import log from "electron-log";
+import { LargeLanguageModel } from "@/lib/schemas";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -58,18 +59,18 @@ const TRIP_DURATIONS_MS: number[] = [
   60 * 60_000, // tripCount = 3+ → 60 min
 ];
 
-/** Primary model ID per role. */
-const PRIMARY_MODEL: Record<ModelRole, string> = {
-  orchestrator: "claude-sonnet-4-6",
-  generator: "gpt-4o",
-  validator: "codex-cli",
+/** Primary model per role. */
+const PRIMARY_MODEL: Record<ModelRole, LargeLanguageModel> = {
+  orchestrator: { name: "claude-sonnet-4-6", provider: "anthropic" },
+  generator: { name: "gpt-4o", provider: "openai" },
+  validator: { name: "codex-cli", provider: "openai" },
 };
 
-/** Fallback model ID per role. */
-const FALLBACK_MODEL: Record<ModelRole, string> = {
-  orchestrator: "gpt-4o",
-  generator: "claude-sonnet-4-6",
-  validator: "claude-haiku-4-5",
+/** Fallback model per role. */
+const FALLBACK_MODEL: Record<ModelRole, LargeLanguageModel> = {
+  orchestrator: { name: "gpt-4o", provider: "openai" },
+  generator: { name: "claude-sonnet-4-6", provider: "anthropic" },
+  validator: { name: "claude-haiku-4-5", provider: "anthropic" },
 };
 
 // ---------------------------------------------------------------------------
@@ -111,17 +112,18 @@ export class ModelRouter {
   // -------------------------------------------------------------------------
 
   /**
-   * Returns the model ID string for the given role.
+   * Returns the model configuration for the given role.
    * Falls back to the secondary model when the circuit is open.
    */
-  getModelForRole(role: ModelRole): string {
+  getModelForRole(role: ModelRole): LargeLanguageModel {
     this.cleanExpiredBreakers();
 
     if (this.isOpen(role)) {
+      const fallback = FALLBACK_MODEL[role];
       log.info(
-        `[ModelRouter] Circuit OPEN for role="${role}" — using fallback model "${FALLBACK_MODEL[role]}"`,
+        `[ModelRouter] Circuit OPEN for role="${role}" — using fallback model "${fallback.name}" (provider="${fallback.provider}")`,
       );
-      return FALLBACK_MODEL[role];
+      return fallback;
     }
 
     return PRIMARY_MODEL[role];
