@@ -22,12 +22,29 @@ import { initializeDatabase } from "./db";
 import { readSettings, writeSettings } from "./main/settings";
 import log from "electron-log";
 
+// ── electron-log: configure app name before first use (no Electron available) ──
+log.transports.file.setAppName("onebrain-daemon");
+log.transports.file.level = "info";
+log.transports.console.level = "info";
+
 const logger = log.scope("daemon");
 
 // ── Resolve data dir ──────────────────────────────────────────────────────────
 
 const dataDir = process.env.ONEBRAIN_DATA_DIR ?? path.resolve("./userData");
 fs.mkdirSync(dataDir, { recursive: true });
+
+// Override getUserDataPath() to use our dataDir
+// getUserDataPath() returns ./userData when not in Electron (NODE_ENV=development)
+// We point that to our actual dataDir via symlink if different
+const defaultUserData = path.resolve("./userData");
+if (dataDir !== defaultUserData && !fs.existsSync(defaultUserData)) {
+  try {
+    fs.symlinkSync(dataDir, defaultUserData);
+  } catch {
+    // fallback: just use ./userData as-is
+  }
+}
 
 // Set NODE_ENV so getUserDataPath() uses ./userData fallback
 if (!process.env.NODE_ENV) {

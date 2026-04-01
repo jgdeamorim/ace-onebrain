@@ -1,0 +1,17 @@
+# Exclui tudo por padrão
+**
+
+# Inclui apenas o necessário para o daemon
+!dist/daemon.js
+!package.json
+!Dockerfile.daemon
+!docker/electron-stub.js
+!docker/entrypoint.sh
+
+# Módulos externos necessários em runtime
+!node_modules/better-sqlite3/**
+!node_modules/electron-log/**
+!node_modules/dugite/**
+!node_modules/isomorphic-git/**
+!node_modules/bindings/**
+!node_modules/file-uri-to-path/**
