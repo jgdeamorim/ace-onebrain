@@ -220,9 +220,8 @@ export class OODAEngine {
 
     const settings = await readSettings();
 
-    // Resolve orchestrator model via modelRouter — wrap string in LargeLanguageModel shape
-    const orchestratorModelName = modelRouter.getModelForRole("orchestrator");
-    const orchestratorModel = { name: orchestratorModelName, provider: "anthropic" };
+    // Resolve orchestrator model via modelRouter
+    const orchestratorModel = modelRouter.getModelForRole("orchestrator");
     const { modelClient } = await getModelClient(orchestratorModel, settings);
 
     let result: string;

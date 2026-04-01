@@ -97,6 +97,7 @@ import {
   buildKnowledgeContextBlock,
 } from "@/ipc/utils/knowledge_store";
 import { oodaEngine } from "./ooda_engine";
+import { langfuseClient } from "@/ipc/utils/langfuse_client";
 
 const logger = log.scope("local_agent_handler");
 const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
@@ -989,6 +990,16 @@ export async function handleLocalAgentStream(
                     logger.error("Failed to save token count", err),
                   );
               }
+              // ADR-007: Record Langfuse trace (PII-filtered, truncated)
+              langfuseClient.recordTrace({
+                traceId: `${dyadRequestId}-${Date.now()}`,
+                cycleId: dyadRequestId,
+                modelName: settings.selectedModel?.name ?? "unknown",
+                role: "agent",
+                inputTokens: response.usage?.inputTokens,
+                outputTokens: response.usage?.outputTokens,
+                promptPreview: req.prompt,
+              });
             },
             onError: (error: any) => {
               const normalizedError = unwrapStreamError(error);
