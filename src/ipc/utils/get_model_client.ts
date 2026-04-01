@@ -20,22 +20,22 @@ import { getLanguageModelProviders } from "../shared/language_model_helpers";
 import { resolveBuiltinModelAlias } from "../shared/remote_language_model_catalog";
 import { LanguageModelProvider } from "@/ipc/types";
 import {
-  createDyadEngine,
-  type DyadEngineProvider,
+  createBrainEngine,
+  type BrainEngineProvider,
 } from "./llm_engine_provider";
 
 import { LM_STUDIO_BASE_URL } from "./lm_studio_utils";
 import { createOllamaProvider } from "./ollama_provider";
 import { getOllamaApiUrl } from "../handlers/local_model_ollama_handler";
 import { createFallback } from "./fallback_ai_model";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
-const dyadEngineUrl = process.env.DYAD_ENGINE_URL;
+const brainEngineUrl = process.env.BRAIN_ENGINE_URL;
 
 const AUTO_MODEL_ALIASES = [
-  "dyad/auto/openai",
-  "dyad/auto/anthropic",
-  "dyad/auto/google",
+  "brain/auto/openai",
+  "brain/auto/anthropic",
+  "brain/auto/google",
 ] as const;
 
 export interface ModelClient {
@@ -55,30 +55,30 @@ export async function getModelClient(
 }> {
   const allProviders = await getLanguageModelProviders();
 
-  const dyadApiKey = settings.providerSettings?.auto?.apiKey?.value;
+  const brainApiKey = settings.providerSettings?.auto?.apiKey?.value;
 
   // --- Handle specific provider ---
   const providerConfig = allProviders.find((p) => p.id === model.provider);
 
   if (!providerConfig) {
-    throw new DyadError(
+    throw new BrainError(
       `Configuration not found for provider: ${model.provider}`,
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
 
-  // Handle Dyad Pro override
-  if (dyadApiKey && settings.enableDyadPro) {
-    // Check if the selected provider supports Dyad Pro (has a gateway prefix) OR
+  // Handle OneBrain Pro (always active when brainApiKey present)
+  if (brainApiKey) {
+    // Check if the selected provider supports OneBrain Pro (has a gateway prefix) OR
     // we're using local engine.
     // IMPORTANT: some providers like OpenAI have an empty string gateway prefix,
     // so we do a nullish and not a truthy check here.
-    if (providerConfig.gatewayPrefix != null || dyadEngineUrl) {
+    if (providerConfig.gatewayPrefix != null || brainEngineUrl) {
       const enableSmartFilesContext = settings.enableProSmartFilesContextMode;
-      const provider = createDyadEngine({
-        apiKey: dyadApiKey,
-        baseURL: dyadEngineUrl ?? "https://engine.dyad.sh/v1",
-        dyadOptions: {
+      const provider = createBrainEngine({
+        apiKey: brainApiKey,
+        baseURL: brainEngineUrl ?? "https://engine.#/v1",
+        brainOptions: {
           enableLazyEdits:
             settings.selectedChatMode === "ask"
               ? false
@@ -91,11 +91,11 @@ export async function getModelClient(
       });
 
       logger.info(
-        `\x1b[1;97;44m Using Dyad Pro API key for model: ${model.name} \x1b[0m`,
+        `\x1b[1;97;44m Using OneBrain Pro API key for model: ${model.name} \x1b[0m`,
       );
 
       logger.info(
-        `\x1b[1;30;42m Using Dyad Pro engine: ${dyadEngineUrl ?? "<prod>"} \x1b[0m`,
+        `\x1b[1;30;42m Using OneBrain Pro engine: ${brainEngineUrl ?? "<prod>"} \x1b[0m`,
       );
 
       // Do not use free variant (for openrouter).
@@ -114,7 +114,7 @@ export async function getModelClient(
       };
     } else {
       logger.warn(
-        `Dyad Pro enabled, but provider ${model.provider} does not have a gateway prefix defined. Falling back to direct provider connection.`,
+        `OneBrain Pro enabled, but provider ${model.provider} does not have a gateway prefix defined. Falling back to direct provider connection.`,
       );
       // Fall through to regular provider logic if gateway prefix is missing
     }
@@ -126,9 +126,9 @@ export async function getModelClient(
         (p) => p.id === "openrouter",
       );
       if (!openRouterProvider) {
-        throw new DyadError(
+        throw new BrainError(
           "OpenRouter provider not found",
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
       return {
@@ -193,7 +193,7 @@ async function getProModelClient({
 }: {
   model: LargeLanguageModel;
   settings: UserSettings;
-  provider: DyadEngineProvider;
+  provider: BrainEngineProvider;
   modelId: string;
 }): Promise<ModelClient> {
   if (
@@ -232,9 +232,9 @@ async function getProModelClient({
       (candidate) => candidate !== null,
     );
     if (validModels.length === 0) {
-      throw new DyadError(
+      throw new BrainError(
         "No auto-mode models could be resolved from the catalog",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -498,9 +498,9 @@ function getRegularModelClient(
         };
       }
       // If it's not a known ID and not type 'custom', it's unsupported
-      throw new DyadError(
+      throw new BrainError(
         `Unsupported model provider: ${model.provider}`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
   }

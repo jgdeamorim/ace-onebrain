@@ -1,4 +1,4 @@
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { IS_TEST_BUILD } from "@/ipc/utils/test_utils";
 import { retryWithRateLimit } from "@/ipc/utils/retryWithRateLimit";
 import { getSupabaseClient } from "./supabase_management_client";
@@ -27,15 +27,15 @@ async function getPublishableKey({
       `Get API keys for ${projectId}`,
     );
   } catch (error) {
-    throw new DyadError(
+    throw new BrainError(
       `Failed to fetch API keys for Supabase project "${projectId}". This could be due to: 1) Invalid project ID, 2) Network connectivity issues, or 3) Supabase API unavailability. Original error: ${error instanceof Error ? error.message : String(error)}`,
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
   if (!keys) {
-    throw new DyadError(
+    throw new BrainError(
       "No keys found for Supabase project " + projectId,
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
   const publishableKey = keys.find(
@@ -44,9 +44,9 @@ async function getPublishableKey({
   );
 
   if (!publishableKey) {
-    throw new DyadError(
-      "No publishable key found for project. Make sure you are connected to the correct Supabase account and project. See https://dyad.sh/docs/integrations/supabase#no-publishable-keys",
-      DyadErrorKind.NotFound,
+    throw new BrainError(
+      "No publishable key found for project. Make sure you are connected to the correct Supabase account and project. See #",
+      BrainErrorKind.NotFound,
     );
   }
   return publishableKey.api_key;

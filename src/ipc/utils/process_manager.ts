@@ -111,7 +111,7 @@ export function stopDockerContainer(containerName: string): Promise<void> {
  */
 export function removeDockerVolumesForApp(appId: number): Promise<void> {
   return new Promise<void>((resolve) => {
-    const pnpmVolume = `dyad-pnpm-${appId}`;
+    const pnpmVolume = `brain-pnpm-${appId}`;
 
     const rm = spawn("docker", ["volume", "rm", "-f", pnpmVolume], {
       stdio: "pipe",
@@ -134,7 +134,7 @@ export async function stopAppByInfo(
   }
 
   if (appInfo.isDocker) {
-    const containerName = appInfo.containerName || `dyad-app-${appId}`;
+    const containerName = appInfo.containerName || `brain-app-${appId}`;
     await stopDockerContainer(containerName);
   } else {
     await killProcess(appInfo.process);
@@ -335,7 +335,7 @@ export function stopAllAppsSync(): void {
     }
 
     if (appInfo.isDocker) {
-      const containerName = appInfo.containerName || `dyad-app-${appId}`;
+      const containerName = appInfo.containerName || `brain-app-${appId}`;
       // Fire-and-forget: spawn docker stop without awaiting
       const stop = spawn("docker", ["stop", containerName], {
         stdio: "ignore",

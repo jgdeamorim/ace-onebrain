@@ -7,7 +7,7 @@ import {
   isImageTooLarge,
   MAX_IMAGE_DIMENSION,
 } from "./image_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("web_crawl");
 
@@ -86,7 +86,7 @@ Always include the placeholder.svg file in your output file tree.
 
 async function callWebCrawl(
   url: string,
-  ctx: Pick<AgentContext, "dyadRequestId">,
+  ctx: Pick<AgentContext, "brainRequestId">,
 ): Promise<z.infer<typeof webCrawlResponseSchema>> {
   const response = await engineFetch(ctx, "/tools/web-crawl", {
     method: "POST",
@@ -110,17 +110,17 @@ export const webCrawlTool: ToolDefinition<z.infer<typeof webCrawlSchema>> = {
   inputSchema: webCrawlSchema,
   defaultConsent: "ask",
 
-  // Requires Dyad Pro engine API
-  isEnabled: (ctx) => ctx.isDyadPro,
+  // Requires OneBrain Pro engine API
+  isEnabled: (ctx) => ctx.isBrainPro,
 
   getConsentPreview: (args) => `Crawl URL: "${args.url}"`,
 
   buildXml: (args, isComplete) => {
     if (!args.url) return undefined;
 
-    let xml = `<dyad-web-crawl>${escapeXmlContent(args.url)}`;
+    let xml = `<brain-web-crawl>${escapeXmlContent(args.url)}`;
     if (isComplete) {
-      xml += "</dyad-web-crawl>";
+      xml += "</brain-web-crawl>";
     }
     return xml;
   },
@@ -131,23 +131,23 @@ export const webCrawlTool: ToolDefinition<z.infer<typeof webCrawlSchema>> = {
     const result = await callWebCrawl(args.url, ctx);
 
     if (!result) {
-      throw new DyadError(
+      throw new BrainError(
         "Web crawl returned no results",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
     if (!result.markdown) {
-      throw new DyadError(
+      throw new BrainError(
         "No content available from web crawl",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
     if (!result.screenshot) {
-      throw new DyadError(
+      throw new BrainError(
         "No screenshot available from web crawl",
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
     logger.log(`Web crawl completed for URL: ${args.url}`);

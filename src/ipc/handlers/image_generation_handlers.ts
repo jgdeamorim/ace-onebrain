@@ -6,8 +6,8 @@ import {
 } from "../types/image_generation";
 import { db } from "../../db";
 import { apps } from "../../db/schema";
-import { getDyadAppPath } from "../../paths/paths";
-import { DYAD_MEDIA_DIR_NAME } from "../utils/media_path_utils";
+import { getBrainAppPath } from "../../paths/paths";
+import { BRAIN_MEDIA_DIR_NAME } from "../utils/media_path_utils";
 import { safeJoin } from "../utils/path_utils";
 import { withLock } from "../utils/lock_utils";
 import { readSettings } from "../../main/settings";
@@ -15,15 +15,15 @@ import { eq } from "drizzle-orm";
 import fs from "node:fs";
 import path from "node:path";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("image_generation_handlers");
 
 // Track active generation controllers so they can be cancelled from the renderer
 const activeControllers = new Map<string, AbortController>();
 
-const DYAD_ENGINE_URL =
-  process.env.DYAD_ENGINE_URL ?? "https://engine.dyad.sh/v1";
+const BRAIN_ENGINE_URL =
+  process.env.BRAIN_ENGINE_URL ?? "https://engine.#/v1";
 
 const IMAGE_GENERATION_TIMEOUT_MS = 120_000;
 const MAX_IMAGE_SIZE = 50 * 1024 * 1024; // 50 MB
@@ -46,9 +46,9 @@ export function registerImageGenerationHandlers() {
       const apiKey = settings.providerSettings?.auto?.apiKey?.value;
 
       if (!apiKey) {
-        throw new DyadError(
-          "Dyad Pro API key is required for image generation",
-          DyadErrorKind.Auth,
+        throw new BrainError(
+          "OneBrain Pro API key is required for image generation",
+          BrainErrorKind.Auth,
         );
       }
 
@@ -56,7 +56,7 @@ export function registerImageGenerationHandlers() {
         where: eq(apps.id, params.targetAppId),
       });
       if (!app) {
-        throw new DyadError("Target app not found", DyadErrorKind.NotFound);
+        throw new BrainError("Target app not found", BrainErrorKind.NotFound);
       }
 
       const systemPrompt = THEME_SYSTEM_PROMPTS[params.themeMode];
@@ -74,12 +74,12 @@ export function registerImageGenerationHandlers() {
 
       let response: Response;
       try {
-        response = await fetch(`${DYAD_ENGINE_URL}/images/generations`, {
+        response = await fetch(`${BRAIN_ENGINE_URL}/images/generations`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
-            "X-Dyad-Request-Id": requestId,
+            "X-OneBrain-Request-Id": requestId,
           },
           body: JSON.stringify({
             prompt: fullPrompt,
@@ -90,14 +90,14 @@ export function registerImageGenerationHandlers() {
       } catch (error) {
         activeControllers.delete(requestId);
         if (error instanceof Error && error.name === "AbortError") {
-          throw new DyadError(
+          throw new BrainError(
             "Image generation cancelled or timed out.",
-            DyadErrorKind.UserCancelled,
+            BrainErrorKind.UserCancelled,
           );
         }
-        throw new DyadError(
+        throw new BrainError(
           "Failed to connect to image generation service.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       } finally {
         clearTimeout(timeoutId);
@@ -118,17 +118,17 @@ export function registerImageGenerationHandlers() {
       const parsed = ImageGenerationApiResponseSchema.safeParse(rawData);
       if (!parsed.success) {
         logger.error("Invalid image generation response:", parsed.error);
-        throw new DyadError(
+        throw new BrainError(
           "Invalid response from image generation service",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
       const imageData = parsed.data.data[0];
       if (!imageData?.b64_json && !imageData?.url) {
-        throw new DyadError(
+        throw new BrainError(
           "No image data returned from generation service",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -137,17 +137,17 @@ export function registerImageGenerationHandlers() {
       if (imageData.b64_json) {
         imageBuffer = Buffer.from(imageData.b64_json, "base64");
         if (imageBuffer.byteLength > MAX_IMAGE_SIZE) {
-          throw new DyadError(
+          throw new BrainError(
             "Decoded image exceeds maximum allowed size",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
       } else if (imageData.url) {
         const imageUrl = new URL(imageData.url);
         if (imageUrl.protocol !== "https:") {
-          throw new DyadError(
+          throw new BrainError(
             "Image URL must use HTTPS",
-            DyadErrorKind.External,
+            BrainErrorKind.External,
           );
         }
         const dlController = new AbortController();
@@ -166,17 +166,17 @@ export function registerImageGenerationHandlers() {
           }
           const arrayBuffer = await imgResponse.arrayBuffer();
           if (arrayBuffer.byteLength > MAX_IMAGE_SIZE) {
-            throw new DyadError(
+            throw new BrainError(
               "Downloaded image exceeds maximum allowed size",
-              DyadErrorKind.Validation,
+              BrainErrorKind.Validation,
             );
           }
           imageBuffer = Buffer.from(arrayBuffer);
         } catch (dlError) {
           if (dlError instanceof Error && dlError.name === "AbortError") {
-            throw new DyadError(
+            throw new BrainError(
               "Image download timed out. Please try again.",
-              DyadErrorKind.External,
+              BrainErrorKind.External,
             );
           }
           throw dlError;
@@ -184,9 +184,9 @@ export function registerImageGenerationHandlers() {
           clearTimeout(dlTimeout);
         }
       } else {
-        throw new DyadError(
+        throw new BrainError(
           "Unexpected image response format",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
@@ -194,8 +194,8 @@ export function registerImageGenerationHandlers() {
       const { fileName, filePath, appPath } = await withLock(
         `media:${params.targetAppId}`,
         async () => {
-          const appPath = getDyadAppPath(app.path);
-          const mediaDir = path.join(appPath, DYAD_MEDIA_DIR_NAME);
+          const appPath = getBrainAppPath(app.path);
+          const mediaDir = path.join(appPath, BRAIN_MEDIA_DIR_NAME);
           await fs.promises.mkdir(mediaDir, { recursive: true });
 
           const timestamp = Date.now();

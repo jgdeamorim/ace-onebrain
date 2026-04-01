@@ -7,7 +7,7 @@ import * as path from "path";
 import { db } from "../../db";
 import { apps } from "../../db/schema";
 import { eq } from "drizzle-orm";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import {
   ENV_FILE_NAME,
   parseEnvFile,
@@ -15,7 +15,7 @@ import {
 } from "../utils/app_env_var_utils";
 import { createTypedHandler } from "./base";
 import { miscContracts } from "../types/misc";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 export function registerAppEnvVarsHandlers() {
   // Handler to get app environment variables
@@ -26,10 +26,10 @@ export function registerAppEnvVarsHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
-      const appPath = getDyadAppPath(app.path);
+      const appPath = getBrainAppPath(app.path);
       const envFilePath = path.join(appPath, ENV_FILE_NAME);
 
       // If .env.local doesn't exist, return empty array
@@ -61,10 +61,10 @@ export function registerAppEnvVarsHandlers() {
         });
 
         if (!app) {
-          throw new DyadError("App not found", DyadErrorKind.NotFound);
+          throw new BrainError("App not found", BrainErrorKind.NotFound);
         }
 
-        const appPath = getDyadAppPath(app.path);
+        const appPath = getBrainAppPath(app.path);
         const envFilePath = path.join(appPath, ENV_FILE_NAME);
 
         // Serialize environment variables to .env.local format

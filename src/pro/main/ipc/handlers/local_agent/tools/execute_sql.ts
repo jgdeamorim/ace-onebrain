@@ -3,7 +3,7 @@ import { ToolDefinition, AgentContext, escapeXmlAttr } from "./types";
 import { executeSupabaseSql } from "../../../../../../supabase_admin/supabase_management_client";
 import { writeMigrationFile } from "../../../../../../ipc/utils/file_utils";
 import { readSettings } from "../../../../../../main/settings";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const executeSqlSchema = z.object({
   query: z.string().describe("The SQL query to execute"),
@@ -25,18 +25,18 @@ export const executeSqlTool: ToolDefinition<z.infer<typeof executeSqlSchema>> =
     buildXml: (args, isComplete) => {
       if (args.query == undefined) return undefined;
 
-      let xml = `<dyad-execute-sql description="${escapeXmlAttr(args.description ?? "")}">\n${args.query}`;
+      let xml = `<brain-execute-sql description="${escapeXmlAttr(args.description ?? "")}">\n${args.query}`;
       if (isComplete) {
-        xml += "\n</dyad-execute-sql>";
+        xml += "\n</brain-execute-sql>";
       }
       return xml;
     },
 
     execute: async (args, ctx: AgentContext) => {
       if (!ctx.supabaseProjectId) {
-        throw new DyadError(
+        throw new BrainError(
           "Supabase is not connected to this app",
-          DyadErrorKind.Precondition,
+          BrainErrorKind.Precondition,
         );
       }
 

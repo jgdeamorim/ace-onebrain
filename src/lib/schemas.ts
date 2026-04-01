@@ -151,14 +151,14 @@ export const StoredChatModeSchema = z.enum([
   "ask",
   "agent", // DEPRECATED: converted to "build" on read
   "local-agent",
-  "plan",
+  "plan", // DEPRECATED: plan system removed
 ]);
 export type StoredChatMode = z.infer<typeof StoredChatModeSchema>;
 
 /**
  * Active chat modes (excludes deprecated values)
  */
-export const ChatModeSchema = z.enum(["build", "ask", "local-agent", "plan"]);
+export const ChatModeSchema = z.enum(["build", "ask", "local-agent"]);
 export type ChatMode = z.infer<typeof ChatModeSchema>;
 
 export const GitHubSecretsSchema = z.object({
@@ -215,11 +215,11 @@ export const ExperimentsSchema = z.object({
 });
 export type Experiments = z.infer<typeof ExperimentsSchema>;
 
-export const DyadProBudgetSchema = z.object({
+export const BrainProBudgetSchema = z.object({
   budgetResetAt: z.string(),
   maxBudget: z.number(),
 });
-export type DyadProBudget = z.infer<typeof DyadProBudgetSchema>;
+export type BrainProBudget = z.infer<typeof BrainProBudgetSchema>;
 
 export const GlobPathSchema = z.object({
   globPath: z.string(),
@@ -291,7 +291,7 @@ const BaseUserSettingsFields = {
   // DEPRECATED.
   ////////////////////////////////
   enableProSaverMode: z.boolean().optional(),
-  dyadProBudget: DyadProBudgetSchema.optional(),
+  brainProBudget: BrainProBudgetSchema.optional(),
   runtimeMode: RuntimeModeSchema.optional(),
 
   ////////////////////////////////
@@ -309,7 +309,7 @@ const BaseUserSettingsFields = {
   telemetryConsent: z.enum(["opted_in", "opted_out", "unset"]).optional(),
   telemetryUserId: z.string().optional(),
   hasRunBefore: z.boolean().optional(),
-  enableDyadPro: z.boolean().optional(),
+  enableBrainPro: z.boolean().optional(),
   experiments: ExperimentsSchema.optional(),
   lastShownReleaseNotesVersion: z.string().optional(),
   maxChatTurnsInContext: z.number().optional(),
@@ -352,6 +352,24 @@ const BaseUserSettingsFields = {
     .optional(),
   hideLocalAgentNewChatToast: z.boolean().optional(),
   enableContextCompaction: z.boolean().optional(),
+  enableBrainTracking: z.boolean().optional(),
+  enableWorktrees: z.boolean().optional(),
+  enableSkills: z.boolean().optional(),
+  enableKnowledgeItems: z.boolean().optional(),
+  enableOODA: z.boolean().optional(),
+  enableCommitGraph: z.boolean().optional(),
+  enableCodeEntityIndexer: z.boolean().optional(),
+  enableGapDetector: z.boolean().optional(),
+  enableM47Review: z.boolean().optional(),
+  defaultModelTier: z.enum(["normal", "medium", "expert"]).optional(),
+  enableAutoPromotion: z.boolean().optional(),
+  enableAutoEvolution: z.boolean().optional(),
+  enableAutoEvolutionPR: z.boolean().optional(),
+  enableGitHubManager: z.boolean().optional(),
+  promotionCooldownHours: z.number().optional(),
+  targetRepos: z.array(z.string()).optional(),
+  dailyBudgetUSD: z.number().optional(),
+  oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),
   enableSelectAppFromHomeChatInput: z.boolean().optional(),
 };
@@ -400,15 +418,15 @@ export type UserSettings = z.infer<typeof UserSettingsSchema>;
 
 /**
  * Migrates a stored chat mode to an active chat mode.
- * Converts deprecated "agent" mode to "build".
+ * Converts deprecated "agent" and "plan" modes to "build".
  */
 export function migrateStoredChatMode(
   mode: StoredChatMode | undefined,
 ): ChatMode | undefined {
-  if (mode === "agent") {
+  if (mode === "agent" || mode === "plan") {
     return "build";
   }
-  return mode;
+  return mode as ChatMode | undefined;
 }
 
 /**
@@ -428,65 +446,54 @@ export function migrateStoredSettings(
   };
 }
 
-export function isDyadProEnabled(settings: UserSettings): boolean {
-  return settings.enableDyadPro === true && hasDyadProKey(settings);
+// Pro is always active — kept for backward compatibility
+export function isDyadProEnabled(_settings: UserSettings): boolean {
+  return true;
 }
 
-export function hasDyadProKey(settings: UserSettings): boolean {
+export function hasBrainProKey(settings: UserSettings): boolean {
   return !!settings.providerSettings?.auto?.apiKey?.value;
 }
 
-/**
- * Gets the effective default chat mode based on settings, pro status, and free quota availability.
- * - If defaultChatMode is set and valid for the user's Pro status, use it
- * - If defaultChatMode is "local-agent" but user doesn't have Pro:
- *   - If free agent quota available AND OpenAI/Anthropic is set up, use "local-agent" (basic agent mode)
- *   - Otherwise, fall back to "build"
- * - If defaultChatMode is NOT set:
- *   - Pro users: use "local-agent"
- *   - Non-Pro users with quota AND OpenAI/Anthropic set up: use "local-agent" (basic agent mode)
- *   - Non-Pro users without quota or provider: use "build"
- */
-export function getEffectiveDefaultChatMode(
-  settings: UserSettings,
-  envVars: Record<string, string | undefined>,
-  freeAgentQuotaAvailable?: boolean,
-): ChatMode {
-  const isPro = isDyadProEnabled(settings);
-  // We are checking that OpenAI or Anthropic is setup, which are the first two
-  // choices for the Auto model selection.
-  //
-  // If user only has Gemini API key, we don't default to local-agent because
-  // most likely it's a free API key with stringent limits and they'll get
-  // a bad experience with local-agent.
-  const hasPaidProviderSetup = isOpenAIOrAnthropicSetup(settings, envVars);
+// ─── Provider API key helpers (Sprint 10) ────────────────────────────────────
 
-  if (settings.defaultChatMode) {
-    // "local-agent" requires either Pro OR (available free quota AND provider setup)
-    if (settings.defaultChatMode === "local-agent") {
-      if (isPro) return "local-agent";
-      if (freeAgentQuotaAvailable && hasPaidProviderSetup) return "local-agent";
-      return "build";
-    }
-    return settings.defaultChatMode;
-  }
+/** Returns the OpenAI API key from providerSettings, or undefined. */
+export function getOpenAiApiKey(settings: UserSettings): string | undefined {
+  return settings.providerSettings?.openai?.apiKey?.value ?? undefined;
+}
 
-  // No explicit default set
-  if (isPro) return "local-agent";
-  if (freeAgentQuotaAvailable && hasPaidProviderSetup) return "local-agent";
-  return "build";
+/** Returns the Anthropic API key from providerSettings, or undefined. */
+export function getAnthropicApiKey(settings: UserSettings): string | undefined {
+  return settings.providerSettings?.anthropic?.apiKey?.value ?? undefined;
+}
+
+/** Returns true if both Anthropic and OpenAI API keys are configured. */
+export function hasRequiredApiKeys(settings: UserSettings): boolean {
+  return !!getOpenAiApiKey(settings) && !!getAnthropicApiKey(settings);
 }
 
 /**
- * Determines if the current session is using Basic Agent mode (free tier with quota).
- * Basic Agent mode is when:
- * - User is NOT a Pro subscriber
- * - User is using local-agent chat mode
+ * Gets the effective default chat mode based on settings.
+ * Pro is always active — uses user's chosen default or "local-agent".
  */
-export function isBasicAgentMode(settings: UserSettings): boolean {
-  return (
-    !isDyadProEnabled(settings) && settings.selectedChatMode === "local-agent"
-  );
+export function getEffectiveDefaultChatMode(
+  settings: UserSettings,
+  _envVars: Record<string, string | undefined>,
+  _freeAgentQuotaAvailable?: boolean,
+): ChatMode {
+  // Pro always active — use user's chosen default or fall back to "local-agent"
+  if (settings.defaultChatMode) {
+    return settings.defaultChatMode;
+  }
+  return "local-agent";
+}
+
+/**
+ * Basic Agent mode is no longer applicable — Pro is always active.
+ * Kept for backward compatibility; always returns false.
+ */
+export function isBasicAgentMode(_settings: UserSettings): boolean {
+  return false;
 }
 
 export function isSupabaseConnected(settings: UserSettings | null): boolean {
@@ -501,8 +508,8 @@ export function isSupabaseConnected(settings: UserSettings | null): boolean {
 }
 
 export function isTurboEditsV2Enabled(settings: UserSettings): boolean {
+  // Pro always active
   return Boolean(
-    isDyadProEnabled(settings) &&
     settings.enableProLazyEditsMode === true &&
     settings.proLazyEditsMode === "v2",
   );

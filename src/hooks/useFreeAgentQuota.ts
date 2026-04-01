@@ -2,8 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ipc, type FreeAgentQuotaStatus } from "@/ipc/types";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSettings } from "./useSettings";
-import { isDyadProEnabled } from "@/lib/schemas";
-
 const THIRTY_MINUTES_IN_MS = 30 * 60 * 1000;
 // In test mode, use very short staleTime for faster E2E tests
 const STALE_TIME_MS = 30_000;
@@ -19,7 +17,7 @@ const TEST_STALE_TIME_MS = 500;
 export function useFreeAgentQuota() {
   const { settings } = useSettings();
   const queryClient = useQueryClient();
-  const isPro = settings ? isDyadProEnabled(settings) : false;
+  // Pro is always active — quota fetch disabled
   const isTestMode = settings?.isTestMode ?? false;
 
   const {
@@ -29,8 +27,8 @@ export function useFreeAgentQuota() {
   } = useQuery<FreeAgentQuotaStatus, Error, FreeAgentQuotaStatus>({
     queryKey: queryKeys.freeAgentQuota.status,
     queryFn: () => ipc.freeAgentQuota.getFreeAgentQuotaStatus(),
-    // Only fetch for non-Pro users
-    enabled: !isPro && !!settings,
+    // Pro always active — never fetch quota
+    enabled: false,
     // Refetch periodically to check for quota reset
     refetchInterval: THIRTY_MINUTES_IN_MS,
     // Consider stale after 30 seconds (500ms in test mode for faster E2E tests)

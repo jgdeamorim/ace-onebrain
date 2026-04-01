@@ -20,7 +20,7 @@ import {
 } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { IpcMainInvokeEvent } from "electron";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("language_model_handlers");
 const handle = createLoggedHandler(logger);
@@ -43,23 +43,23 @@ export function registerLanguageModelHandlers() {
 
       // Validation
       if (!id) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider ID is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       if (!name) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider name is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       if (!apiBaseUrl) {
-        throw new DyadError(
+        throw new BrainError(
           "API base URL is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -71,9 +71,9 @@ export function registerLanguageModelHandlers() {
         .get();
 
       if (existingProvider) {
-        throw new DyadError(
+        throw new BrainError(
           `A provider with ID "${id}" already exists`,
-          DyadErrorKind.Conflict,
+          BrainErrorKind.Conflict,
         );
       }
 
@@ -114,21 +114,21 @@ export function registerLanguageModelHandlers() {
 
       // Validation
       if (!apiName) {
-        throw new DyadError(
+        throw new BrainError(
           "Model API name is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       if (!displayName) {
-        throw new DyadError(
+        throw new BrainError(
           "Model display name is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       if (!providerId) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider ID is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -136,9 +136,9 @@ export function registerLanguageModelHandlers() {
       const providers = await getLanguageModelProviders();
       const provider = providers.find((p) => p.id === providerId);
       if (!provider) {
-        throw new DyadError(
+        throw new BrainError(
           `Provider with ID "${providerId}" not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 
@@ -163,21 +163,21 @@ export function registerLanguageModelHandlers() {
       const { id, name, apiBaseUrl, envVarName } = params;
 
       if (!id) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider ID is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       if (!name) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider name is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       if (!apiBaseUrl) {
-        throw new DyadError(
+        throw new BrainError(
           "API base URL is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -189,9 +189,9 @@ export function registerLanguageModelHandlers() {
         .get();
 
       if (!existingProvider) {
-        throw new DyadError(
+        throw new BrainError(
           `Provider with ID "${id}" not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 
@@ -212,9 +212,9 @@ export function registerLanguageModelHandlers() {
           .run();
 
         if (updateResult.changes === 0) {
-          throw new DyadError(
+          throw new BrainError(
             `Failed to update provider with ID "${id}"`,
-            DyadErrorKind.External,
+            BrainErrorKind.External,
           );
         }
 
@@ -241,9 +241,9 @@ export function registerLanguageModelHandlers() {
 
       // Validation
       if (!apiName) {
-        throw new DyadError(
+        throw new BrainError(
           "Model API name (modelId) is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -280,9 +280,9 @@ export function registerLanguageModelHandlers() {
         `Handling delete-custom-model for ${providerId} / ${modelApiName}`,
       );
       if (!providerId || !modelApiName) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider ID and Model API Name are required.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
       logger.info(
@@ -292,15 +292,15 @@ export function registerLanguageModelHandlers() {
       const providers = await getLanguageModelProviders();
       const provider = providers.find((p) => p.id === providerId);
       if (!provider) {
-        throw new DyadError(
+        throw new BrainError(
           `Provider with ID "${providerId}" not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
       if (provider.type === "local") {
-        throw new DyadError(
+        throw new BrainError(
           "Local models cannot be deleted",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
       const result = db
@@ -338,9 +338,9 @@ export function registerLanguageModelHandlers() {
 
       // Validation
       if (!providerId) {
-        throw new DyadError(
+        throw new BrainError(
           "Provider ID is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -404,23 +404,23 @@ export function registerLanguageModelHandlers() {
       params: { providerId: string },
     ): Promise<LanguageModel[]> => {
       if (!params || typeof params.providerId !== "string") {
-        throw new DyadError(
+        throw new BrainError(
           "Invalid parameters: providerId (string) is required.",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       const providers = await getLanguageModelProviders();
       const provider = providers.find((p) => p.id === params.providerId);
       if (!provider) {
-        throw new DyadError(
+        throw new BrainError(
           `Provider with ID "${params.providerId}" not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
       if (provider.type === "local") {
-        throw new DyadError(
+        throw new BrainError(
           "Local models cannot be fetched",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
       return getLanguageModels({ providerId: params.providerId });

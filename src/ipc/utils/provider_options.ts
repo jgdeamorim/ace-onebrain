@@ -11,9 +11,9 @@ export interface MentionedAppCodebase {
 }
 
 export interface GetProviderOptionsParams {
-  dyadAppId: number;
-  dyadRequestId?: string;
-  dyadDisableFiles?: boolean;
+  brainAppId: number;
+  brainRequestId?: string;
+  brainDisableFiles?: boolean;
   smartContextMode?: SmartContextMode;
   files: CodebaseFile[];
   versionedFiles?: VersionedFiles;
@@ -27,9 +27,9 @@ export interface GetProviderOptionsParams {
  * Handles provider-specific configuration including thinking configs for Google/Vertex.
  */
 export function getProviderOptions({
-  dyadAppId,
-  dyadRequestId,
-  dyadDisableFiles,
+  brainAppId,
+  brainRequestId,
+  brainDisableFiles,
   smartContextMode,
   files,
   versionedFiles,
@@ -38,19 +38,19 @@ export function getProviderOptions({
   settings,
 }: GetProviderOptionsParams): Record<string, any> {
   const providerOptions: Record<string, any> = {
-    "dyad-engine": {
-      dyadAppId,
-      dyadRequestId,
-      dyadDisableFiles,
-      dyadSmartContextMode: smartContextMode,
-      dyadFiles: versionedFiles ? undefined : files,
-      dyadVersionedFiles: versionedFiles,
-      dyadMentionedApps: mentionedAppsCodebases.map(({ files, appName }) => ({
+    "brain-engine": {
+      brainAppId,
+      brainRequestId,
+      brainDisableFiles,
+      brainSmartContextMode: smartContextMode,
+      brainFiles: versionedFiles ? undefined : files,
+      oneBrainVersionedFiles: versionedFiles,
+      brainMentionedApps: mentionedAppsCodebases.map(({ files, appName }) => ({
         appName,
         files,
       })),
     },
-    "dyad-gateway": getExtraProviderOptions(builtinProviderId, settings),
+    "brain-gateway": getExtraProviderOptions(builtinProviderId, settings),
     openai: {
       reasoningSummary: "auto",
     } satisfies OpenAIResponsesProviderOptions,
@@ -83,13 +83,25 @@ export function getProviderOptions({
     } satisfies GoogleGenerativeAIProviderOptions;
   }
 
+  // Sprint 7 P0: Anthropic prompt cache breakpoint.
+  // Marks the system prompt as cacheable (ephemeral — 5-min TTL).
+  // Only truly static content qualifies: KI_CONTRADICTION_POLICY and base
+  // instructions. Variable blocks (skills, file snapshots) are injected as
+  // messages, not system, so they do not pollute the cache key.
+  // Cache hit ratio is already logged via cachedInputTokens in local_agent_handler.ts.
+  if (builtinProviderId === "anthropic") {
+    providerOptions.anthropic = {
+      cacheControl: { type: "ephemeral" },
+    };
+  }
+
   return providerOptions;
 }
 
 // Header used to pass the request ID through AI SDK models that don't forward
 // providerOptions into the request body (e.g. OpenAIResponsesLanguageModel).
-export const DYAD_INTERNAL_REQUEST_ID_HEADER =
-  "x-dyad-internal-request-id" as const;
+export const BRAIN_INTERNAL_REQUEST_ID_HEADER =
+  "x-brain-internal-request-id" as const;
 
 export interface GetAiHeadersParams {
   builtinProviderId: string | undefined;

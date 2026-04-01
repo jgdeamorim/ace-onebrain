@@ -185,6 +185,31 @@ export const agentEvents = {
     channel: "agent-tool:problems-update",
     payload: AgentProblemsUpdateSchema,
   }),
+
+  /**
+   * Emitted on every Brain State Machine transition.
+   * Used to drive BrainStateIndicator in the renderer.
+   */
+  brainStateUpdate: defineEvent({
+    channel: "brain:state:update",
+    payload: z.object({
+      state: z.enum([
+        "IDLE",
+        "PLANNING",
+        "PLANNER_RESPONSE",
+        "EXECUTION",
+        "CASCADE_STEP_COMPLETED",
+        "DONE",
+      ]),
+      chatId: z.number(),
+      requestId: z.string(),
+      stepIndex: z.number(),
+      totalSteps: z.number(),
+      currentToolName: z.string().optional(),
+      stepStartedAt: z.number().optional(),
+      cycleStartedAt: z.number(),
+    }),
+  }),
 } as const;
 
 // =============================================================================

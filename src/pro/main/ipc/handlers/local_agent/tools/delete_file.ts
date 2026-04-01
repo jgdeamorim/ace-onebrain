@@ -10,7 +10,7 @@ import {
   isServerFunction,
   isSharedServerModule,
 } from "../../../../../../supabase_admin/supabase_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("delete_file");
 
@@ -39,7 +39,7 @@ export const deleteFileTool: ToolDefinition<z.infer<typeof deleteFileSchema>> =
 
     buildXml: (args, _isComplete) => {
       if (!args.path?.trim()) return undefined;
-      return `<dyad-delete path="${escapeXmlAttr(args.path)}"></dyad-delete>`;
+      return `<brain-delete path="${escapeXmlAttr(args.path)}"></brain-delete>`;
     },
 
     execute: async (args, ctx: AgentContext) => {
@@ -51,9 +51,9 @@ export const deleteFileTool: ToolDefinition<z.infer<typeof deleteFileSchema>> =
         normalizedPath === "./" ||
         normalizedPath === ""
       ) {
-        throw new DyadError(
+        throw new BrainError(
           `Refusing to delete project root for path: "${args.path}"`,
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 

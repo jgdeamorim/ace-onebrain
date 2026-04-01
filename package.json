@@ -1,5 +1,5 @@
 {
-  "name": "dyad",
+  "name": "onebrain",
   "version": "0.41.0",
   "description": "Free, local, open-source AI app builder",
   "keywords": [],
@@ -10,15 +10,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/dyad-sh/dyad.git"
+    "url": "#"
   },
   "main": ".vite/build/main.js",
   "scripts": {
     "bump": "node scripts/bump-version.mjs",
     "clean": "rimraf out scaffold/node_modules",
     "start": "electron-forge start",
-    "dev:engine": "cross-env DYAD_ENGINE_URL=http://localhost:8080/v1 npm start",
-    "staging:engine": "cross-env DYAD_ENGINE_URL=https://staging---dyad-llm-engine-kq7pivehnq-uc.a.run.app/v1 npm start",
+    "dev:engine": "cross-env BRAIN_ENGINE_URL=http://localhost:8080/v1 npm start",
+    "staging:engine": "cross-env BRAIN_ENGINE_URL=https://staging---brain-llm-engine-kq7pivehnq-uc.a.run.app/v1 npm start",
     "package": "npm run clean && electron-forge package",
     "make": "npm run clean && electron-forge make",
     "publish": "npm run clean && electron-forge publish",
@@ -45,7 +45,11 @@
     "e2e:p3": "PLAYWRIGHT_RETRIES=1 PLAYWRIGHT_PARALLELISM=3 playwright test",
     "e2e:shard": "playwright test --shard",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "daemon:build": "node_modules/.bin/esbuild src/daemon.ts --bundle --platform=node --target=node24 --outfile=dist/daemon.js --alias:@=./src --external:better-sqlite3 --external:electron --external:dugite --external:electron-log --external:isomorphic-git --log-level=info",
+    "daemon:start": "node dist/daemon.js",
+    "daemon:dev": "node_modules/.bin/tsx src/daemon.ts",
+    "daemon:docker": "docker compose -f docker-compose.light.yml --profile daemon up --build onebrain-daemon"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.46",
@@ -82,6 +86,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "dagre-d3-es": "^7.0.14",
     "date-fns": "^4.1.0",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.41.0",
@@ -117,6 +122,7 @@
     "react-shiki": "^0.9.0",
     "react-virtuoso": "^4.17.0",
     "recast": "^0.23.11",
+    "redis": "^5.11.0",
     "remark-gfm": "^4.0.1",
     "shell-env": "^4.0.1",
     "shiki": "^3.2.1",
@@ -185,5 +191,5 @@
   "engines": {
     "node": ">=24"
   },
-  "productName": "dyad"
+  "productName": "OneBrain"
 }

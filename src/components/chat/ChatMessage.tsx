@@ -1,9 +1,9 @@
 import type { Message } from "@/ipc/types";
 import {
-  DyadMarkdownParser,
+  BrainMarkdownParser,
   VanillaMarkdownParser,
-} from "./DyadMarkdownParser";
-import { DyadAttachment, type AttachmentSize } from "./DyadAttachment";
+} from "./BrainMarkdownParser";
+import { BrainAttachment, type AttachmentSize } from "./BrainAttachment";
 import { useStreamChat } from "@/hooks/useStreamChat";
 import { StreamingLoadingAnimation } from "./StreamingLoadingAnimation";
 import {
@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/tooltip";
 import { unescapeXmlAttr } from "../../../shared/xmlEscape";
 
-/** Extract <dyad-attachment> tags from message content and return parsed attachment data. */
+/** Extract <brain-attachment> tags from message content and return parsed attachment data. */
 function extractAttachments(content: string): {
   name: string;
   type: string;
@@ -37,7 +37,7 @@ function extractAttachments(content: string): {
   path: string;
   attachmentType: string;
 }[] {
-  const tagRegex = /<dyad-attachment\s+([^>]*)><\/dyad-attachment>/g;
+  const tagRegex = /<brain-attachment\s+([^>]*)><\/brain-attachment>/g;
   const attrRegex = /([\w-]+)="([^"]*)"/g;
   const results: {
     name: string;
@@ -66,10 +66,10 @@ function extractAttachments(content: string): {
   return results;
 }
 
-/** Strip <dyad-attachment> tags from user message content. */
+/** Strip <brain-attachment> tags from user message content. */
 function stripAttachmentInfo(content: string): string {
   return content
-    .replace(/<dyad-attachment\s+[^>]*><\/dyad-attachment>/g, "")
+    .replace(/<brain-attachment\s+[^>]*><\/brain-attachment>/g, "")
     .trim();
 }
 
@@ -161,7 +161,7 @@ const ChatMessage = ({ message, isLastMessage }: ChatMessageProps) => {
               >
                 {message.role === "assistant" ? (
                   <>
-                    <DyadMarkdownParser content={message.content} />
+                    <BrainMarkdownParser content={message.content} />
                     {isLastMessage && isStreaming && (
                       <StreamingLoadingAnimation variant="streaming" />
                     )}
@@ -241,7 +241,7 @@ const ChatMessage = ({ message, isLastMessage }: ChatMessageProps) => {
         {attachments.length > 0 && (
           <div className="mt-2 ml-24 flex flex-wrap gap-2 justify-end">
             {attachments.map((att, i) => (
-              <DyadAttachment
+              <BrainAttachment
                 key={i}
                 size={attachmentSize}
                 node={{
@@ -274,7 +274,7 @@ const ChatMessage = ({ message, isLastMessage }: ChatMessageProps) => {
                   >
                     {
                       messageVersion.message
-                        .replace(/^\[dyad\]\s*/i, "")
+                        .replace(/^\[brain\]\s*/i, "")
                         .split("\n")[0]
                     }
                   </span>

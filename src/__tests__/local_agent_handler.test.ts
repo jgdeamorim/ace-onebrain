@@ -212,7 +212,7 @@ vi.mock("@/main/settings", () => ({
 }));
 
 vi.mock("@/paths/paths", () => ({
-  getDyadAppPath: vi.fn((appPath: string) => `/mock/apps/${appPath}`),
+  getBrainAppPath: vi.fn((appPath: string) => `/mock/apps/${appPath}`),
 }));
 
 // Track IPC messages sent via safeSend
@@ -254,7 +254,7 @@ vi.mock("@/ipc/utils/token_utils", () => ({
 vi.mock("@/ipc/utils/provider_options", () => ({
   getProviderOptions: vi.fn(() => ({})),
   getAiHeaders: vi.fn(() => ({})),
-  DYAD_INTERNAL_REQUEST_ID_HEADER: "x-dyad-internal-request-id",
+  BRAIN_INTERNAL_REQUEST_ID_HEADER: "x-dyad-internal-request-id",
 }));
 
 vi.mock("@/ipc/utils/mcp_manager", () => ({
@@ -264,6 +264,29 @@ vi.mock("@/ipc/utils/mcp_manager", () => ({
     })),
   },
 }));
+
+vi.mock(
+  "@/pro/main/ipc/handlers/local_agent/brain_state_machine",
+  () => ({
+    BrainStateMachine: vi.fn().mockImplementation(() => ({
+      transition: vi.fn(),
+      getState: vi.fn(() => "IDLE"),
+      on: vi.fn(),
+      dispose: vi.fn(),
+    })),
+  }),
+);
+
+vi.mock(
+  "@/pro/main/ipc/handlers/local_agent/trajectory_recorder",
+  () => ({
+    TrajectoryRecorder: vi.fn().mockImplementation(() => ({
+      recordStep: vi.fn(),
+      release: vi.fn(),
+      lock: vi.fn(),
+    })),
+  }),
+);
 
 vi.mock("@/pro/main/ipc/handlers/local_agent/tool_definitions", () => ({
   TOOL_DEFINITIONS: [],
@@ -302,7 +325,7 @@ vi.mock("@/ipc/handlers/compaction/compaction_handler", () => ({
 // ============================================================================
 
 import { handleLocalAgentStream } from "@/pro/main/ipc/handlers/local_agent/local_agent_handler";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
 
 // ============================================================================
 // Tests
@@ -490,7 +513,7 @@ describe("handleLocalAgentStream", () => {
               id: 20,
               role: "assistant",
               content:
-                '<dyad-compaction title="Conversation compacted" state="finished">mid-turn summary</dyad-compaction>',
+                '<brain-compaction title="Conversation compacted" state="finished">mid-turn summary</brain-compaction>',
               isCompactionSummary: true,
               createdAt: new Date("2025-01-01T00:03:30Z"),
             },
@@ -499,7 +522,7 @@ describe("handleLocalAgentStream", () => {
         return {
           success: true,
           summary: "mid-turn summary",
-          backupPath: ".dyad/chats/1/compaction-test.md",
+          backupPath: ".brain/chats/1/compaction-test.md",
         };
       });
 
@@ -600,7 +623,7 @@ describe("handleLocalAgentStream", () => {
       const compactionIndex = finalContent.indexOf("Conversation compacted");
       const doneIndex = finalContent.indexOf("done");
       const backupPathIndex = finalContent.indexOf(
-        ".dyad/chats/1/compaction-test.md",
+        ".brain/chats/1/compaction-test.md",
       );
 
       expect(beforeCompactionIndex).toBeGreaterThanOrEqual(0);
@@ -655,7 +678,7 @@ describe("handleLocalAgentStream", () => {
               id: 20,
               role: "assistant",
               content:
-                '<dyad-compaction title="Conversation compacted" state="finished">mid-turn summary</dyad-compaction>',
+                '<brain-compaction title="Conversation compacted" state="finished">mid-turn summary</brain-compaction>',
               isCompactionSummary: true,
               createdAt: new Date("2025-01-01T00:03:30Z"),
             },
@@ -664,7 +687,7 @@ describe("handleLocalAgentStream", () => {
         return {
           success: true,
           summary: "mid-turn summary",
-          backupPath: ".dyad/chats/1/compaction-test.md",
+          backupPath: ".brain/chats/1/compaction-test.md",
         };
       });
 
@@ -1379,7 +1402,7 @@ describe("handleLocalAgentStream", () => {
           yield { type: "text-delta", text: "Partial response" };
           abortController.abort();
           // This will not be processed due to abort
-          throw new DyadError("Simulated abort error", DyadErrorKind.Internal);
+          throw new BrainError("Simulated abort error", BrainErrorKind.Internal);
         })(),
         response: Promise.resolve({ messages: [] }),
       };

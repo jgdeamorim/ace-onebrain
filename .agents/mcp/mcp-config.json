@@ -13,7 +13,7 @@
       "command": "npx",
       "args": ["-y", "mcp-redis"],
       "env": {
-        "REDIS_URL": "redis://localhost:6379"
+        "REDIS_URL": "redis://localhost:6380"
       },
       "description": "Real-time state — brain state pub/sub, worktree status, budget tracking"
     }

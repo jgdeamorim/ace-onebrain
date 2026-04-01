@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { z } from "zod";
 import { ToolDefinition, AgentContext, escapeXmlAttr } from "./types";
 import { safeJoin } from "@/ipc/utils/path_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const readFile = fs.promises.readFile;
 
@@ -76,16 +76,16 @@ export const readFileTool: ToolDefinition<z.infer<typeof readFileSchema>> = {
         `end_line="${escapeXmlAttr(String(args.end_line_one_indexed_inclusive))}"`,
       );
     }
-    return `<dyad-read ${attrs.join(" ")}></dyad-read>`;
+    return `<brain-read ${attrs.join(" ")}></brain-read>`;
   },
 
   execute: async (args, ctx: AgentContext) => {
     const fullFilePath = safeJoin(ctx.appPath, args.path);
 
     if (!fs.existsSync(fullFilePath)) {
-      throw new DyadError(
+      throw new BrainError(
         `File does not exist: ${args.path}`,
-        DyadErrorKind.NotFound,
+        BrainErrorKind.NotFound,
       );
     }
 

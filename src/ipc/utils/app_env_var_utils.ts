@@ -3,19 +3,19 @@
  * Environment variables are sensitive and should not be logged.
  */
 
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 import { EnvVar } from "@/ipc/types";
 import path from "path";
 import fs from "fs";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("app_env_var_utils");
 
 export const ENV_FILE_NAME = ".env.local";
 
 function getEnvFilePath({ appPath }: { appPath: string }): string {
-  return path.join(getDyadAppPath(appPath), ENV_FILE_NAME);
+  return path.join(getBrainAppPath(appPath), ENV_FILE_NAME);
 }
 
 export async function updatePostgresUrlEnvVar({
@@ -61,15 +61,15 @@ export async function updateDbPushEnvVar({
       envVars = [];
     }
 
-    // Update or add DYAD_DISABLE_DB_PUSH
+    // Update or add BRAIN_DISABLE_DB_PUSH
     const existingVar = envVars.find(
-      (envVar) => envVar.key === "DYAD_DISABLE_DB_PUSH",
+      (envVar) => envVar.key === "BRAIN_DISABLE_DB_PUSH",
     );
     if (existingVar) {
       existingVar.value = disabled ? "true" : "false";
     } else {
       envVars.push({
-        key: "DYAD_DISABLE_DB_PUSH",
+        key: "BRAIN_DISABLE_DB_PUSH",
         value: disabled ? "true" : "false",
       });
     }
@@ -95,9 +95,9 @@ export async function readPostgresUrlFromEnvFile({
     (envVar) => envVar.key === "POSTGRES_URL",
   )?.value;
   if (!postgresUrl) {
-    throw new DyadError(
+    throw new BrainError(
       "POSTGRES_URL not found in .env.local",
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
   return postgresUrl;

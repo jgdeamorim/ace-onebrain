@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 class McpManager {
   private static _instance: McpManager;
@@ -44,9 +44,9 @@ class McpManager {
         },
       });
     } else {
-      throw new DyadError(
+      throw new BrainError(
         `Unsupported MCP transport: ${s.transport}`,
-        DyadErrorKind.Validation,
+        BrainErrorKind.Validation,
       );
     }
     const client = await createMCPClient({

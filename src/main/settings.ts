@@ -9,9 +9,9 @@ import {
   VertexProviderSetting,
   migrateStoredSettings,
 } from "../lib/schemas";
-import { safeStorage } from "electron";
 import { v4 as uuidv4 } from "uuid";
 import log from "electron-log";
+import { safeStorage } from "electron";
 import { DEFAULT_TEMPLATE_ID } from "@/shared/templates";
 import { DEFAULT_THEME_ID } from "@/shared/themes";
 import { IS_TEST_BUILD } from "@/ipc/utils/test_utils";
@@ -271,7 +271,13 @@ export function encrypt(data: string): Secret {
 
 export function decrypt(data: Secret): string {
   if (data.encryptionType === "electron-safe-storage") {
-    return safeStorage.decryptString(Buffer.from(data.value, "base64")).trim();
+    if (safeStorage.isEncryptionAvailable()) {
+      return safeStorage.decryptString(Buffer.from(data.value, "base64")).trim();
+    }
+    // Running outside Electron or in daemon mode (stub returns isEncryptionAvailable=false)
+    throw new Error(
+      "Cannot decrypt electron-safe-storage secret in daemon mode. Re-save API keys via the app or use ONEBRAIN_OPENAI_KEY / ONEBRAIN_ANTHROPIC_KEY env vars.",
+    );
   }
   return data.value.trim();
 }

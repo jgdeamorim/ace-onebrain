@@ -33,7 +33,7 @@ import {
   getThemeGenerationModelOptions,
   resolveBuiltinModelAlias,
 } from "@/ipc/shared/remote_language_model_catalog";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("themes_handlers");
 const handle = createLoggedHandler(logger);
@@ -65,7 +65,7 @@ function sanitizeKeywords(keywords: string): string {
 }
 
 // Directory for storing temporary theme images
-const THEME_IMAGES_TEMP_DIR = path.join(os.tmpdir(), "dyad-theme-images");
+const THEME_IMAGES_TEMP_DIR = path.join(os.tmpdir(), "brain-theme-images");
 
 // Ensure temp directory exists
 if (!fs.existsSync(THEME_IMAGES_TEMP_DIR)) {
@@ -338,34 +338,34 @@ export function registerThemesHandlers() {
 
       // Validate name
       if (!trimmedName) {
-        throw new DyadError("Theme name is required", DyadErrorKind.Validation);
+        throw new BrainError("Theme name is required", BrainErrorKind.Validation);
       }
       if (trimmedName.length > 100) {
-        throw new DyadError(
+        throw new BrainError(
           "Theme name must be less than 100 characters",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       // Validate description
       if (trimmedDescription && trimmedDescription.length > 500) {
-        throw new DyadError(
+        throw new BrainError(
           "Theme description must be less than 500 characters",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       // Validate prompt
       if (!trimmedPrompt) {
-        throw new DyadError(
+        throw new BrainError(
           "Theme prompt is required",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
       if (trimmedPrompt.length > 50000) {
-        throw new DyadError(
+        throw new BrainError(
           "Theme prompt must be less than 50,000 characters",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -420,22 +420,22 @@ export function registerThemesHandlers() {
       });
 
       if (!currentTheme) {
-        throw new DyadError("Theme not found", DyadErrorKind.NotFound);
+        throw new BrainError("Theme not found", BrainErrorKind.NotFound);
       }
 
       // Validate and sanitize name if provided
       if (params.name !== undefined) {
         const trimmedName = params.name.trim();
         if (!trimmedName) {
-          throw new DyadError(
+          throw new BrainError(
             "Theme name is required",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
         if (trimmedName.length > 100) {
-          throw new DyadError(
+          throw new BrainError(
             "Theme name must be less than 100 characters",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
 
@@ -457,9 +457,9 @@ export function registerThemesHandlers() {
       if (params.description !== undefined) {
         const trimmedDescription = params.description.trim();
         if (trimmedDescription.length > 500) {
-          throw new DyadError(
+          throw new BrainError(
             "Theme description must be less than 500 characters",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
         updateData.description = trimmedDescription || null;
@@ -469,15 +469,15 @@ export function registerThemesHandlers() {
       if (params.prompt !== undefined) {
         const trimmedPrompt = params.prompt.trim();
         if (!trimmedPrompt) {
-          throw new DyadError(
+          throw new BrainError(
             "Theme prompt is required",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
         if (trimmedPrompt.length > 50000) {
-          throw new DyadError(
+          throw new BrainError(
             "Theme prompt must be less than 50,000 characters",
-            DyadErrorKind.Validation,
+            BrainErrorKind.Validation,
           );
         }
         updateData.prompt = trimmedPrompt;
@@ -491,7 +491,7 @@ export function registerThemesHandlers() {
 
       const theme = result[0];
       if (!theme) {
-        throw new DyadError("Theme not found", DyadErrorKind.NotFound);
+        throw new BrainError("Theme not found", BrainErrorKind.NotFound);
       }
 
       return {
@@ -521,7 +521,7 @@ export function registerThemesHandlers() {
 
       // Validate base64 data
       if (!data || typeof data !== "string") {
-        throw new DyadError("Invalid image data", DyadErrorKind.Validation);
+        throw new BrainError("Invalid image data", BrainErrorKind.Validation);
       }
 
       // Validate and extract extension
@@ -540,9 +540,9 @@ export function registerThemesHandlers() {
       // Validate size (base64 to bytes approximation)
       const sizeInBytes = (data.length * 3) / 4;
       if (sizeInBytes > 10 * 1024 * 1024) {
-        throw new DyadError(
+        throw new BrainError(
           "Image size exceeds 10MB limit",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -581,9 +581,9 @@ export function registerThemesHandlers() {
           // File might already be deleted (ENOENT), that's okay
           // But other errors (permissions, etc.) should be reported
           if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-            throw new DyadError(
+            throw new BrainError(
               "Failed to cleanup temporary image file",
-              DyadErrorKind.External,
+              BrainErrorKind.External,
             );
           }
         }
@@ -612,37 +612,33 @@ Modern dark theme with purple accents for testing.
         };
       }
 
-      if (!settings.enableDyadPro) {
-        throw new Error(
-          "Dyad Pro is required for AI theme generation. Please enable Dyad Pro in Settings.",
-        );
-      }
+      // Pro always active — no gate needed
 
       // Validate inputs - image paths are required
       if (params.imagePaths.length === 0) {
-        throw new DyadError(
+        throw new BrainError(
           "Please upload at least one image to generate a theme",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
       if (params.imagePaths.length > 5) {
-        throw new DyadError("Maximum 5 images allowed", DyadErrorKind.External);
+        throw new BrainError("Maximum 5 images allowed", BrainErrorKind.External);
       }
 
       // Validate keywords length
       if (params.keywords.length > 500) {
-        throw new DyadError(
+        throw new BrainError(
           "Keywords must be less than 500 characters",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       // Validate generation mode
       if (!["inspired", "high-fidelity"].includes(params.generationMode)) {
-        throw new DyadError(
+        throw new BrainError(
           "Invalid generation mode",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -757,20 +753,16 @@ Modern theme extracted from website for testing.
         };
       }
 
-      if (!settings.enableDyadPro) {
-        throw new Error(
-          "Dyad Pro is required for AI theme generation. Please enable Dyad Pro in Settings.",
-        );
-      }
+      // Pro always active — no gate needed
 
       // Validate URL format and protocol
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(params.url);
       } catch {
-        throw new DyadError(
+        throw new BrainError(
           "Invalid URL format. Please enter a valid URL.",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -794,25 +786,25 @@ Modern theme extracted from website for testing.
         /\.local$/i,
       ];
       if (blockedPatterns.some((p) => p.test(hostname))) {
-        throw new DyadError(
+        throw new BrainError(
           "Cannot crawl internal network addresses.",
-          DyadErrorKind.External,
+          BrainErrorKind.External,
         );
       }
 
       // Validate keywords length
       if (params.keywords.length > 500) {
-        throw new DyadError(
+        throw new BrainError(
           "Keywords must be less than 500 characters",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
       // Validate generation mode
       if (!["inspired", "high-fidelity"].includes(params.generationMode)) {
-        throw new DyadError(
+        throw new BrainError(
           "Invalid generation mode",
-          DyadErrorKind.Validation,
+          BrainErrorKind.Validation,
         );
       }
 
@@ -824,17 +816,17 @@ Modern theme extracted from website for testing.
         );
       }
 
-      // Get API key for Dyad Engine
+      // Get API key for OneBrain Engine
       const apiKey = settings.providerSettings?.auto?.apiKey?.value;
       if (!apiKey) {
-        throw new DyadError("Dyad Pro API key is required", DyadErrorKind.Auth);
+        throw new BrainError("OneBrain Pro API key is required", BrainErrorKind.Auth);
       }
 
       // Crawl the website
       logger.log(`Crawling website for theme: ${params.url}`);
 
-      const DYAD_ENGINE_URL =
-        process.env.DYAD_ENGINE_URL ?? "https://engine.dyad.sh/v1";
+      const BRAIN_ENGINE_URL =
+        process.env.BRAIN_ENGINE_URL ?? "https://engine.#/v1";
 
       // Create AbortController for timeout
       const controller = new AbortController();
@@ -845,12 +837,12 @@ Modern theme extracted from website for testing.
 
       let crawlResponse: Response;
       try {
-        crawlResponse = await fetch(`${DYAD_ENGINE_URL}/tools/web-crawl`, {
+        crawlResponse = await fetch(`${BRAIN_ENGINE_URL}/tools/web-crawl`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
-            "X-Dyad-Request-Id": `theme-crawl-${uuidv4()}`,
+            "X-OneBrain-Request-Id": `theme-crawl-${uuidv4()}`,
           },
           body: JSON.stringify({ url: params.url }),
           signal: controller.signal,

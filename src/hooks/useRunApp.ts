@@ -29,12 +29,12 @@ export function useAppOutputSubscription() {
   const processProxyServerOutput = useCallback(
     (output: AppOutput) => {
       const matchesProxyServerStart = output.message.includes(
-        "[dyad-proxy-server]started=[",
+        "[brain-proxy-server]started=[",
       );
       if (matchesProxyServerStart) {
         // Extract both proxy URL and original URL using regex
         const proxyUrlMatch = output.message.match(
-          /\[dyad-proxy-server\]started=\[(.*?)\]/,
+          /\[brain-proxy-server\]started=\[(.*?)\]/,
         );
         const originalUrlMatch = output.message.match(/original=\[(.*?)\]/);
 
@@ -189,10 +189,10 @@ export function useRunApp() {
       console.error(`Error running app ${appId}:`, error);
       setPreviewErrorMessage(
         error instanceof Error
-          ? { message: error.message, source: "dyad-app" }
+          ? { message: error.message, source: "brain-app" }
           : {
               message: error?.toString() || "Unknown error",
-              source: "dyad-app",
+              source: "brain-app",
             },
       );
     } finally {
@@ -214,10 +214,10 @@ export function useRunApp() {
       console.error(`Error stopping app ${appId}:`, error);
       setPreviewErrorMessage(
         error instanceof Error
-          ? { message: error.message, source: "dyad-app" }
+          ? { message: error.message, source: "brain-app" }
           : {
               message: error?.toString() || "Unknown error",
-              source: "dyad-app",
+              source: "brain-app",
             },
       );
     } finally {
@@ -275,10 +275,10 @@ export function useRunApp() {
         console.error(`Error restarting app ${appId}:`, error);
         setPreviewErrorMessage(
           error instanceof Error
-            ? { message: error.message, source: "dyad-app" }
+            ? { message: error.message, source: "brain-app" }
             : {
                 message: error?.toString() || "Unknown error",
-                source: "dyad-app",
+                source: "brain-app",
               },
         );
       } finally {

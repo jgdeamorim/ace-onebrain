@@ -1,8 +1,11 @@
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrainStateIndicator } from "./BrainStateIndicator";
 
 interface StreamingLoadingAnimationProps {
   variant: "initial" | "streaming";
+  chatId?: number;
+  onCancelBrain?: () => void;
 }
 
 /**
@@ -12,11 +15,21 @@ interface StreamingLoadingAnimationProps {
  */
 export function StreamingLoadingAnimation({
   variant,
+  chatId,
+  onCancelBrain,
 }: StreamingLoadingAnimationProps) {
-  if (variant === "initial") {
-    return <InitialLoadingAnimation />;
-  }
-  return <StreamingIndicator />;
+  return (
+    <div className="flex flex-col gap-1">
+      {chatId !== undefined && (
+        <BrainStateIndicator chatId={chatId} onCancel={onCancelBrain} />
+      )}
+      {variant === "initial" ? (
+        <InitialLoadingAnimation />
+      ) : (
+        <StreamingIndicator />
+      )}
+    </div>
+  );
 }
 
 const INITIAL_VERBS = [

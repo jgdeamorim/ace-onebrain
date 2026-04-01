@@ -8,7 +8,7 @@ import { IS_TEST_BUILD } from "../utils/test_utils";
 import { z } from "zod";
 import { audioContracts } from "../types/audio";
 import type { TranscribeAudioParams } from "../types/audio";
-import { transcribeWithDyadEngine } from "../utils/llm_engine_provider";
+import { transcribeWithBrainEngine } from "../utils/llm_engine_provider";
 
 export const UserInfoResponseSchema = z.object({
   usedCredits: z.number(),
@@ -23,7 +23,7 @@ const logger = log.scope("pro_handlers");
 const handle = createLoggedHandler(logger);
 const typedHandle = createLoggedTypedHandler(logger);
 
-const dyadEngineUrl = process.env.DYAD_ENGINE_URL;
+const brainEngineUrl = process.env.BRAIN_ENGINE_URL;
 
 export function registerProHandlers() {
   // This method should try to avoid throwing errors because this is auxiliary
@@ -48,11 +48,11 @@ export function registerProHandlers() {
     const apiKey = settings.providerSettings?.auto?.apiKey?.value;
 
     if (!apiKey) {
-      logger.error("LLM Gateway API key (Dyad Pro) is not configured.");
+      logger.error("LLM Gateway API key (OneBrain Pro) is not configured.");
       return null;
     }
 
-    const url = "https://api.dyad.sh/v1/user/info";
+    const url = "https://api.#/v1/user/info";
     const headers = {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -108,22 +108,22 @@ export function registerProHandlers() {
       const settings = readSettings();
       const apiKey = settings.providerSettings?.auto?.apiKey?.value;
 
-      if (!apiKey || !settings.enableDyadPro) {
+      if (!apiKey) {
         throw new Error(
-          "Dyad Pro is not enabled. Voice-to-text requires a Pro subscription.",
+          "No API key configured. Voice-to-text requires an auto provider API key.",
         );
       }
 
       const audioBuffer = Buffer.from(input.audioData);
 
-      const text = await transcribeWithDyadEngine(
+      const text = await transcribeWithBrainEngine(
         audioBuffer,
         input.filename,
         input.requestId,
         {
           apiKey,
-          baseURL: dyadEngineUrl ?? "https://engine.dyad.sh/v1",
-          dyadOptions: {},
+          baseURL: brainEngineUrl ?? "https://engine.#/v1",
+          brainOptions: {},
           settings,
         },
       );

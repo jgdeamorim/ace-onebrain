@@ -5,7 +5,7 @@ import { readSettings, writeSettings } from "../main/settings";
 import {
   SupabaseManagementAPI,
   SupabaseManagementAPIError,
-} from "@dyad-sh/supabase-management-js";
+} from "@brain-sh/supabase-management-js";
 import log from "electron-log";
 import { IS_TEST_BUILD } from "../ipc/utils/test_utils";
 import type { SupabaseOrganizationCredentials } from "../lib/schemas";
@@ -14,7 +14,7 @@ import {
   RateLimitError,
   retryWithRateLimit,
 } from "../ipc/utils/retryWithRateLimit";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const fsPromises = fs.promises;
 
@@ -115,16 +115,16 @@ export async function refreshSupabaseToken(): Promise<void> {
   }
 
   if (!refreshToken) {
-    throw new DyadError(
+    throw new BrainError(
       "Supabase refresh token not found. Please authenticate first.",
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
   try {
     // Make request to Supabase refresh endpoint
     const response = await fetch(
-      "https://supabase-oauth.dyad.sh/api/connect-supabase/refresh",
+      "https://supabase-oauth.#/api/connect-supabase/refresh",
       {
         method: "POST",
         headers: {
@@ -135,9 +135,9 @@ export async function refreshSupabaseToken(): Promise<void> {
     );
 
     if (!response.ok) {
-      throw new DyadError(
+      throw new BrainError(
         `Supabase token refresh failed. Try going to Settings to disconnect Supabase and then reconnect to Supabase. Error status: ${response.statusText}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -186,9 +186,9 @@ export async function getSupabaseClient({
   const expiresIn = settings.supabase?.expiresIn;
 
   if (!supabaseAccessToken) {
-    throw new DyadError(
+    throw new BrainError(
       "Supabase access token not found. Please authenticate first.",
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
@@ -200,9 +200,9 @@ export async function getSupabaseClient({
     const newAccessToken = updatedSettings.supabase?.accessToken?.value;
 
     if (!newAccessToken) {
-      throw new DyadError(
+      throw new BrainError(
         "Failed to refresh Supabase access token",
-        DyadErrorKind.Auth,
+        BrainErrorKind.Auth,
       );
     }
 
@@ -243,9 +243,9 @@ async function refreshSupabaseTokenForOrganization(
   const org = settings.supabase?.organizations?.[organizationSlug];
 
   if (!org) {
-    throw new DyadError(
+    throw new BrainError(
       `Supabase organization ${organizationSlug} not found. Please authenticate first.`,
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
@@ -255,15 +255,15 @@ async function refreshSupabaseTokenForOrganization(
 
   const refreshToken = org.refreshToken?.value;
   if (!refreshToken) {
-    throw new DyadError(
+    throw new BrainError(
       "Supabase refresh token not found. Please authenticate first.",
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
   try {
     const response = await fetch(
-      "https://supabase-oauth.dyad.sh/api/connect-supabase/refresh",
+      "https://supabase-oauth.#/api/connect-supabase/refresh",
       {
         method: "POST",
         headers: {
@@ -274,9 +274,9 @@ async function refreshSupabaseTokenForOrganization(
     );
 
     if (!response.ok) {
-      throw new DyadError(
+      throw new BrainError(
         `Supabase token refresh failed. Try going to Settings to disconnect Supabase and then reconnect. Error status: ${response.statusText}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
@@ -329,17 +329,17 @@ export async function getSupabaseClientForOrganization(
   const org = settings.supabase?.organizations?.[organizationSlug];
 
   if (!org) {
-    throw new DyadError(
+    throw new BrainError(
       `Supabase organization ${organizationSlug} not found. Please authenticate first.`,
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
   const accessToken = org.accessToken?.value;
   if (!accessToken) {
-    throw new DyadError(
+    throw new BrainError(
       `Supabase access token not found for organization ${organizationSlug}. Please authenticate first.`,
-      DyadErrorKind.Auth,
+      BrainErrorKind.Auth,
     );
   }
 
@@ -355,9 +355,9 @@ export async function getSupabaseClientForOrganization(
     const newAccessToken = updatedOrg?.accessToken?.value;
 
     if (!newAccessToken) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to refresh Supabase access token for organization ${organizationSlug}`,
-        DyadErrorKind.Auth,
+        BrainErrorKind.Auth,
       );
     }
 
@@ -728,9 +728,9 @@ export async function listSupabaseBranches({
     logger.info(
       `Branches not available for project ${supabaseProjectId} (403 Forbidden - likely free tier)`,
     );
-    throw new DyadError(
+    throw new BrainError(
       "Branches are only supported for Supabase paid customers",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
 
@@ -914,9 +914,9 @@ async function collectFunctionFiles({
   }
 
   if (!functionDirectory) {
-    throw new DyadError(
+    throw new BrainError(
       `Unable to locate directory for Supabase function ${functionName}`,
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
 
@@ -925,9 +925,9 @@ async function collectFunctionFiles({
   try {
     await fsPromises.access(indexPath);
   } catch {
-    throw new DyadError(
+    throw new BrainError(
       `Supabase function ${functionName} is missing an index.ts entrypoint`,
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   }
 

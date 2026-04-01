@@ -8,7 +8,7 @@ import {
 } from "./types";
 import { extractCodebase } from "../../../../../../utils/codebase";
 import { engineFetch } from "./engine_fetch";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("code_search");
 
@@ -33,7 +33,7 @@ async function callCodeSearch(
   ctx: AgentContext,
 ): Promise<string[]> {
   // Stream initial state to UI
-  ctx.onXmlStream(`<dyad-code-search query="${escapeXmlAttr(params.query)}">`);
+  ctx.onXmlStream(`<brain-code-search query="${escapeXmlAttr(params.query)}">`);
 
   const response = await engineFetch(ctx, "/tools/code-search", {
     method: "POST",
@@ -45,9 +45,9 @@ async function callCodeSearch(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new DyadError(
+    throw new BrainError(
       `Code search failed: ${response.status} ${response.statusText} - ${errorText}`,
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
 
@@ -78,15 +78,15 @@ export const codeSearchTool: ToolDefinition<z.infer<typeof codeSearchSchema>> =
     inputSchema: codeSearchSchema,
     defaultConsent: "always",
 
-    // Requires Dyad Pro engine API
-    isEnabled: (ctx) => ctx.isDyadPro,
+    // Requires OneBrain Pro engine API
+    isEnabled: (ctx) => ctx.isBrainPro,
 
     getConsentPreview: (args) => `Search for "${args.query}"`,
 
     buildXml: (args, isComplete) => {
       if (!args.query) return undefined;
       if (isComplete) return undefined;
-      return `<dyad-code-search query="${escapeXmlAttr(args.query)}">Searching...`;
+      return `<brain-code-search query="${escapeXmlAttr(args.query)}">Searching...`;
     },
 
     execute: async (args, ctx: AgentContext) => {
@@ -127,9 +127,9 @@ export const codeSearchTool: ToolDefinition<z.infer<typeof codeSearchSchema>> =
           ? "No relevant files found."
           : relevantFiles.map((f) => ` - ${f}`).join("\n");
 
-      // Write final result to UI and DB with dyad-code-search wrapper
+      // Write final result to UI and DB with brain-code-search wrapper
       ctx.onXmlComplete(
-        `<dyad-code-search query="${escapeXmlAttr(args.query)}">${escapeXmlContent(resultText)}</dyad-code-search>`,
+        `<brain-code-search query="${escapeXmlAttr(args.query)}">${escapeXmlContent(resultText)}</brain-code-search>`,
       );
 
       logger.log(`Code search completed for query: ${args.query}`);

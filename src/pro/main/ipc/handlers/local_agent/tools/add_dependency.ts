@@ -4,7 +4,7 @@ import { ToolDefinition, AgentContext, escapeXmlAttr } from "./types";
 import { db } from "../../../../../../db";
 import { messages } from "../../../../../../db/schema";
 import { executeAddDependency } from "@/ipc/processors/executeAddDependency";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const addDependencySchema = z.object({
   packages: z.array(z.string()).describe("Array of package names to install"),
@@ -23,7 +23,7 @@ export const addDependencyTool: ToolDefinition<
 
   buildXml: (args, _isComplete) => {
     if (!args.packages || args.packages.length === 0) return undefined;
-    return `<dyad-add-dependency packages="${escapeXmlAttr(args.packages.join(" "))}"></dyad-add-dependency>`;
+    return `<brain-add-dependency packages="${escapeXmlAttr(args.packages.join(" "))}"></brain-add-dependency>`;
   },
 
   execute: async (args, ctx: AgentContext) => {
@@ -34,9 +34,9 @@ export const addDependencyTool: ToolDefinition<
       : undefined;
 
     if (!message) {
-      throw new DyadError(
+      throw new BrainError(
         "Message not found for adding dependencies",
-        DyadErrorKind.NotFound,
+        BrainErrorKind.NotFound,
       );
     }
 

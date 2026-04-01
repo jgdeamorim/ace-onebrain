@@ -190,7 +190,7 @@ export function ModelPicker() {
           <>
             <div className="px-2 py-3 bg-gradient-to-r from-indigo-50 to-sky-50 dark:from-indigo-950/50 dark:to-sky-950/50">
               <p className="text-sm text-indigo-700 dark:text-indigo-300 mb-2">
-                Upgrade from Dyad Pro trial to unlock more models.
+                Upgrade from OneBrain Pro trial to unlock more models.
               </p>
               <Button
                 variant="outline"
@@ -198,12 +198,12 @@ export function ModelPicker() {
                 className="cursor-pointer w-full bg-indigo-600 hover:bg-indigo-700 text-white hover:text-white border-indigo-600"
                 onClick={() => {
                   ipc.system.openExternalUrl(
-                    "https://academy.dyad.sh/subscription",
+                    "#",
                   );
                   setOpen(false);
                 }}
               >
-                Upgrade to Dyad Pro
+                Upgrade to OneBrain Pro
               </Button>
             </div>
             <DropdownMenuSeparator />
@@ -288,8 +288,8 @@ export function ModelPicker() {
               {/* Primary providers as submenus */}
               {primaryProviders.map(([providerId, models]) => {
                 models = models.filter((model) => {
-                  // Don't show free models if Dyad Pro is enabled because
-                  // we will use the paid models (in Dyad Pro backend) which
+                  // Don't show free models if OneBrain Pro is enabled because
+                  // we will use the paid models (in OneBrain Pro backend) which
                   // don't have the free limitations.
                   if (
                     isDyadProEnabled(settings) &&
@@ -302,7 +302,7 @@ export function ModelPicker() {
                 const provider = providers?.find((p) => p.id === providerId);
                 const providerDisplayName =
                   provider?.id === "auto"
-                    ? "Dyad Turbo"
+                    ? "OneBrain Turbo"
                     : (provider?.name ?? providerId);
                 return (
                   <DropdownMenuSub key={providerId}>

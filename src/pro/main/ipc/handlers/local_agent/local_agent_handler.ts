@@ -18,16 +18,16 @@ import { db } from "@/db";
 import { chats, messages } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-import { isDyadProEnabled, isBasicAgentMode } from "@/lib/schemas";
+import { isBasicAgentMode } from "@/lib/schemas";
 import { readSettings } from "@/main/settings";
-import { getDyadAppPath } from "@/paths/paths";
+import { getBrainAppPath } from "@/paths/paths";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { safeSend } from "@/ipc/utils/safe_sender";
 import { getMaxTokens, getTemperature } from "@/ipc/utils/token_utils";
 import {
   getProviderOptions,
   getAiHeaders,
-  DYAD_INTERNAL_REQUEST_ID_HEADER,
+  BRAIN_INTERNAL_REQUEST_ID_HEADER,
 } from "@/ipc/utils/provider_options";
 
 import {
@@ -35,7 +35,6 @@ import {
   buildAgentToolSet,
   requireAgentToolConsent,
   clearPendingConsentsForChat,
-  clearPendingQuestionnairesForChat,
 } from "./tool_definitions";
 import {
   deployAllFunctionsIfNeeded,
@@ -64,7 +63,7 @@ import {
   type InjectedMessage,
 } from "./prepare_step_utils";
 import { loadTodos } from "./todo_persistence";
-import { ensureDyadGitignored } from "@/ipc/handlers/gitignoreUtils";
+import { ensureBrainGitignored } from "@/ipc/handlers/gitignoreUtils";
 import { TOOL_DEFINITIONS } from "./tool_definitions";
 import {
   parseAiMessagesJson,
@@ -72,8 +71,6 @@ import {
 } from "@/ipc/utils/ai_messages_utils";
 import { parseMcpToolKey, sanitizeMcpName } from "@/ipc/utils/mcp_tool_utils";
 import { addIntegrationTool } from "./tools/add_integration";
-import { writePlanTool } from "./tools/write_plan";
-import { exitPlanTool } from "./tools/exit_plan";
 import {
   isChatPendingCompaction,
   performCompaction,
@@ -81,33 +78,49 @@ import {
 } from "@/ipc/handlers/compaction/compaction_handler";
 import { getPostCompactionMessages } from "@/ipc/handlers/compaction/compaction_utils";
 import { DEFAULT_MAX_TOOL_CALL_STEPS } from "@/constants/settings_constants";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
+import { BrainStateMachine } from "./brain_state_machine";
+import { TrajectoryRecorder } from "./trajectory_recorder";
+import { BudgetGuard } from "./budget_guard";
+import {
+  loadSkillManifest,
+  getStaticSkills,
+  matchSkillsForIntent,
+  getContextBudgetChars,
+  buildSkillsBlock,
+} from "@/ipc/utils/skills_loader";
+import {
+  searchKnowledgeItems,
+  buildKnowledgeContextBlock,
+} from "@/ipc/utils/knowledge_store";
+import { oodaEngine } from "./ooda_engine";
+import {
+  startCommitIndexerBackground,
+  startEntityIndexerBackground,
+  startGapDetectorBackground,
+} from "./ooda_engine";
+import { startAutoEvolutionLoop } from "./auto_evolution_engine";
+import { langfuseClient } from "@/ipc/utils/langfuse_client";
+import {
+  MAX_TERMINATED_STREAM_RETRIES,
+  STREAM_RETRY_BASE_DELAY_MS,
+  RETRYABLE_STREAM_ERROR_STATUS_CODES,
+  RETRYABLE_STREAM_ERROR_PATTERNS,
+  type RetryReplayEvent,
+  isRecord,
+  toToolResultOutput,
+  delay,
+  buildTerminatedRetryContinuationInstruction,
+  getErrorMessage,
+  isTerminatedStreamError,
+  isRetryableProviderStreamError,
+  shouldRetryTransientStreamError,
+  maybeCaptureRetryReplayEvent,
+  maybeAppendRetryReplayForRetry,
+  maybeCaptureRetryReplayText,
+} from "./local_agent_retry_utils";
 
 const logger = log.scope("local_agent_handler");
-const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
-const MAX_TERMINATED_STREAM_RETRIES = 3;
-const STREAM_RETRY_BASE_DELAY_MS = 400;
-const STREAM_CONTINUE_MESSAGE =
-  "[System] Your previous response stream was interrupted by a transient network error. Continue from exactly where you left off and do not repeat text that has already been sent.";
-
-const RETRYABLE_STREAM_ERROR_STATUS_CODES = new Set([
-  408, 429, 500, 502, 503, 504,
-]);
-const RETRYABLE_STREAM_ERROR_PATTERNS = [
-  "server_error",
-  "internal server error",
-  "service unavailable",
-  "bad gateway",
-  "gateway timeout",
-  "too many requests",
-  "rate_limit",
-  "overloaded",
-  "econnrefused",
-  "enotfound",
-  "econnreset",
-  "epipe",
-  "etimedout",
-];
 
 // ============================================================================
 // Tool Streaming State Management
@@ -121,24 +134,6 @@ interface ToolStreamingEntry {
   argsAccumulated: string;
 }
 const toolStreamingEntries = new Map<string, ToolStreamingEntry>();
-
-type RetryReplayEvent =
-  | {
-      type: "assistant-text";
-      text: string;
-    }
-  | {
-      type: "tool-call";
-      toolCallId: string;
-      toolName: string;
-      input: unknown;
-    }
-  | {
-      type: "tool-result";
-      toolCallId: string;
-      toolName: string;
-      output: unknown;
-    };
 
 function getOrCreateStreamingEntry(
   id: string,
@@ -262,24 +257,18 @@ export async function handleLocalAgentStream(
   {
     placeholderMessageId,
     systemPrompt,
-    dyadRequestId,
+    brainRequestId,
     readOnly = false,
-    planModeOnly = false,
     messageOverride,
   }: {
     placeholderMessageId: number;
     systemPrompt: string;
-    dyadRequestId: string;
+    brainRequestId: string;
     /**
      * If true, the agent operates in read-only mode (e.g., ask mode).
      * State-modifying tools are disabled, and no commits/deploys are made.
      */
     readOnly?: boolean;
-    /**
-     * If true, only include tools allowed in plan mode.
-     * This includes read-only exploration tools and planning-specific tools.
-     */
-    planModeOnly?: boolean;
     /**
      * If provided, use these messages instead of fetching from the database.
      * Used for summarization where messages need to be transformed.
@@ -290,6 +279,19 @@ export async function handleLocalAgentStream(
   const settings = readSettings();
   const maxToolCallSteps =
     settings.maxToolCallSteps ?? DEFAULT_MAX_TOOL_CALL_STEPS;
+
+  // Brain State Machine (ADR-001) — feature-flagged: opt-out via enableBrainTracking: false
+  const brainTrackingEnabled = settings.enableBrainTracking !== false;
+  const brain = brainTrackingEnabled
+    ? new BrainStateMachine(event.sender, req.chatId, brainRequestId)
+    : null;
+  // TrajectoryRecorder initialized after appPath is resolved below (needs chat.app.path)
+  let trajectory: TrajectoryRecorder | null = null;
+
+  // BudgetGuard (ADR-005/M47): synchronous kill switch before every LLM call
+  const budgetGuard = new BudgetGuard(null, settings.dailyBudgetUSD ?? 10);
+
+
   let fullResponse = "";
   let streamingPreview = ""; // Temporary preview for current tool, not persisted
   let activeRetryReplayEvents: RetryReplayEvent[] | null = null;
@@ -306,7 +308,7 @@ export async function handleLocalAgentStream(
       summary && summary.trim().length > 0
         ? summary
         : "Conversation compacted.";
-    const inlineCompaction = `<dyad-compaction title="Conversation compacted" state="finished">\n${escapeXmlContent(summaryText)}\n</dyad-compaction>`;
+    const inlineCompaction = `<brain-compaction title="Conversation compacted" state="finished">\n${escapeXmlContent(summaryText)}\n</brain-compaction>`;
     const backupPathNote = backupPath
       ? `\nIf you need to retrieve earlier parts of the conversation history, you can read the backup file at: ${backupPath}\nNote: This file may be large. Read only the sections you need or use grep to search for specific content rather than reading the entire file.`
       : "";
@@ -316,22 +318,7 @@ export async function handleLocalAgentStream(
     await updateResponseInDb(placeholderMessageId, fullResponse);
   };
 
-  // Check Pro status or Basic Agent mode
-  // Basic Agent mode allows non-Pro users with quota (quota check is done in chat_stream_handlers)
-  // Read-only mode (ask mode) is allowed for all users without Pro
-  if (
-    !readOnly &&
-    !planModeOnly &&
-    !isDyadProEnabled(settings) &&
-    !isBasicAgentMode(settings)
-  ) {
-    safeSend(event.sender, "chat:response:error", {
-      chatId: req.chatId,
-      error:
-        "Agent v2 requires Dyad Pro. Please enable Dyad Pro in Settings → Pro.",
-    });
-    return false;
-  }
+  // Pro always active — no gate check needed
 
   const loadChat = async () =>
     db.query.chats.findFirst({
@@ -348,9 +335,9 @@ export async function handleLocalAgentStream(
   const initialChat = await loadChat();
 
   if (!initialChat || !initialChat.app) {
-    throw new DyadError(
+    throw new BrainError(
       `Chat not found: ${req.chatId}`,
-      DyadErrorKind.NotFound,
+      BrainErrorKind.NotFound,
     );
   }
 
@@ -360,7 +347,57 @@ export async function handleLocalAgentStream(
     hiddenMessageIdsForStreaming.add(id);
   }
 
-  const appPath = getDyadAppPath(chat.app.path);
+  const appPath = getBrainAppPath(chat.app.path);
+
+  // TrajectoryRecorder: initialize now that appPath is available (ADR-001)
+  if (brainTrackingEnabled) {
+    trajectory = new TrajectoryRecorder(req.chatId, brainRequestId, appPath);
+  }
+
+  // ── Background indexers startup (task #23) ───────────────────────────────
+  // Wire background jobs on first agent call per app. All starters are idempotent
+  // (no-op if already running for this appPath). Feature-flagged per setting.
+  if (settings.enableCommitGraph !== false) {
+    Promise.resolve(startCommitIndexerBackground(appPath, settings)).catch((err) =>
+      logger.warn("CommitIndexer start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableCodeEntityIndexer !== false) {
+    Promise.resolve(startEntityIndexerBackground(appPath, settings)).catch((err) =>
+      logger.warn("EntityIndexer start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableGapDetector !== false) {
+    Promise.resolve(startGapDetectorBackground(appPath)).catch((err) =>
+      logger.warn("GapDetector start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableAutoEvolution === true) {
+    Promise.resolve(startAutoEvolutionLoop(appPath)).catch((err) =>
+      logger.warn("AutoEvolution start failed (non-fatal):", err),
+    );
+  }
+
+  // ── ADR-002: Skills injection ────────────────────────────────────────────
+  // Build effective system prompt with skills block appended (if enabled).
+  // Skills are loaded from .agents/skills/ and filtered by intent (fuse.js).
+  let effectiveSystemPrompt = systemPrompt;
+  if (!readOnly && settings.enableSkills !== false) {
+    try {
+      const manifest = loadSkillManifest(appPath);
+      if (manifest.skills.length > 0) {
+        const budgetChars = getContextBudgetChars(settings.selectedModel?.name ?? "claude-sonnet-4-6");
+        const staticSkills = getStaticSkills(manifest);
+        const matchedSkills = matchSkillsForIntent(manifest, req.prompt);
+        const skillsBlock = buildSkillsBlock(staticSkills, matchedSkills, budgetChars);
+        if (skillsBlock) {
+          effectiveSystemPrompt = systemPrompt + "\n\n" + skillsBlock;
+        }
+      }
+    } catch (err) {
+      logger.warn("Skills injection failed (non-fatal):", err);
+    }
+  }
 
   const maybePerformPendingCompaction = async (options?: {
     showOnTopOfCurrentResponse?: boolean;
@@ -383,11 +420,11 @@ export async function handleLocalAgentStream(
       event,
       req.chatId,
       appPath,
-      dyadRequestId,
+      brainRequestId,
       (accumulatedSummary: string) => {
         // Stream compaction summary to the frontend in real-time.
         // During mid-turn compaction, keep already streamed content visible.
-        const compactionPreview = `<dyad-compaction title="Compacting conversation">\n${escapeXmlContent(accumulatedSummary)}\n</dyad-compaction>`;
+        const compactionPreview = `<brain-compaction title="Compacting conversation">\n${escapeXmlContent(accumulatedSummary)}\n</brain-compaction>`;
         const previewContent = options?.showOnTopOfCurrentResponse
           ? `${fullResponse}${streamingPreview ? streamingPreview : ""}\n${compactionPreview}`
           : compactionPreview;
@@ -481,11 +518,11 @@ export async function handleLocalAgentStream(
 
     // Load persisted todos from a previous turn (if any)
     const persistedTodos = await loadTodos(appPath, chat.id);
-    // Ensure .dyad/ is gitignored (idempotent; also done by compaction/plans)
-    // Skip in read-only/plan-only mode to avoid modifying the workspace
-    if (!readOnly && !planModeOnly) {
-      await ensureDyadGitignored(appPath).catch((err: unknown) =>
-        logger.warn("Failed to ensure .dyad gitignored:", err),
+    // Ensure .brain/ is gitignored (idempotent; also done by compaction)
+    // Skip in read-only mode to avoid modifying the workspace
+    if (!readOnly) {
+      await ensureBrainGitignored(appPath).catch((err: unknown) =>
+        logger.warn("Failed to ensure .brain gitignored:", err),
       );
     }
     if (persistedTodos.length > 0) {
@@ -508,9 +545,9 @@ export async function handleLocalAgentStream(
       messageId: placeholderMessageId,
       isSharedModulesChanged: false,
       todos: persistedTodos,
-      dyadRequestId,
+      brainRequestId,
       fileEditTracker,
-      isDyadPro: isDyadProEnabled(settings),
+      isBrainPro: true,
       onXmlStream: (accumulatedXml: string) => {
         // Stream accumulated XML to UI without persisting
         streamingPreview = accumulatedXml;
@@ -564,14 +601,12 @@ export async function handleLocalAgentStream(
     // Build tool set (agent tools + MCP tools)
     // In read-only mode, only include read-only tools and skip MCP tools
     // (since we can't determine if MCP tools modify state)
-    // In plan mode, only include planning tools (read + questionnaire/plan tools)
     const agentTools = buildAgentToolSet(ctx, {
       readOnly,
-      planModeOnly,
-      basicAgentMode: !readOnly && !planModeOnly && isBasicAgentMode(settings),
+      basicAgentMode: !readOnly && isBasicAgentMode(settings),
     });
     const mcpTools =
-      readOnly || planModeOnly ? {} : await getMcpTools(event, ctx);
+      readOnly ? {} : await getMcpTools(event, ctx);
     const allTools: ToolSet = { ...agentTools, ...mcpTools };
 
     // Prepare message history with graceful fallback
@@ -595,7 +630,6 @@ export async function handleLocalAgentStream(
     // there are still incomplete todos, we append a reminder and do another pass.
     const maxTodoFollowUpLoops = 1;
     let todoFollowUpLoops = 0;
-    let hasInjectedPlanningQuestionnaireReflection = false;
     let currentMessageHistory = messageHistory;
     const accumulatedAiMessages: ModelMessage[] = [];
     // Track total steps across all passes to detect step limit
@@ -608,7 +642,6 @@ export async function handleLocalAgentStream(
     if (
       !messageOverride &&
       !readOnly &&
-      !planModeOnly &&
       persistedTodos.length > 0 &&
       hasIncompleteTodos(persistedTodos)
     ) {
@@ -635,7 +668,64 @@ export async function handleLocalAgentStream(
       ];
     }
 
+    // ── ADR-003: Knowledge Items injection ──────────────────────────────────
+    // Inject top-3 relevant KIs as a synthetic user message immediately before
+    // the current user message (M47: Positional Anchoring — WORKSPACE_GROUND_TRUTH).
+    if (!messageOverride && !readOnly && settings.enableKnowledgeItems !== false) {
+      try {
+        const budgetChars = getContextBudgetChars(settings.selectedModel?.name ?? "claude-sonnet-4-6");
+        const kiResults = searchKnowledgeItems(appPath, String(chat.app.id), req.prompt);
+        const kiBlock = buildKnowledgeContextBlock(kiResults, budgetChars);
+        if (kiBlock) {
+          const kiMessage: ModelMessage = {
+            role: "user",
+            content: [{ type: "text", text: kiBlock }],
+          };
+          // Insert before the last message (user's current request)
+          const insertIndex = Math.max(0, currentMessageHistory.length - 1);
+          currentMessageHistory = [
+            ...currentMessageHistory.slice(0, insertIndex),
+            kiMessage,
+            ...currentMessageHistory.slice(insertIndex),
+          ];
+        }
+      } catch (err) {
+        logger.warn("KI injection failed (non-fatal):", err);
+      }
+    }
+
+    // ── ADR-006: OODA Orient phase ───────────────────────────────────────────
+    // When enableOODA is set, run the Orient+Decide phase to produce a TaskSpec
+    // that gets injected into effectiveSystemPrompt as architectural guidance.
+    if (!readOnly && settings.enableOODA === true) {
+      try {
+        const oodaResult = await oodaEngine.runOrientPhase({
+          event,
+          appPath,
+          chatId: chat.id,
+          requestId: brainRequestId,
+          userPrompt: req.prompt,
+          brain,
+          trajectory,
+          budgetGuard,
+          maxRetries: settings.oodaMaxRetries ?? 5,
+          abortSignal: abortController.signal,
+        });
+        if (oodaResult.success && oodaResult.taskSpec) {
+          effectiveSystemPrompt += `\n\n<task_spec>\n${oodaResult.taskSpec}\n</task_spec>`;
+          logger.info(`OODA TaskSpec injected — cycleId: ${oodaResult.cycleId}`);
+        } else if (oodaResult.abortedReason) {
+          logger.warn(`OODA Orient phase skipped: ${oodaResult.abortedReason}`);
+        }
+      } catch (err) {
+        logger.warn("OODA Orient phase failed (continuing without TaskSpec):", err);
+      }
+    }
+
     while (!abortController.signal.aborted) {
+      // Brain: re-enter PLANNING at each pass (M47: agent must re-evaluate, not execute blindly)
+      brain?.transitionTo("PLANNING");
+
       // Reset mid-turn compaction state at the start of each pass.
       // These flags track compaction within a single pass and must not persist
       // across passes (e.g., todo follow-up passes).
@@ -653,6 +743,19 @@ export async function handleLocalAgentStream(
       }> = [];
       let terminatedRetryCount = 0;
       let needsContinuationInstruction = false;
+
+      // BudgetGuard: synchronous kill switch before each LLM call (M47 ADR-005)
+      const budgetStatus = budgetGuard.checkSync();
+      if (!budgetStatus.allowed) {
+        logger.warn("BudgetGuard blocked LLM call:", budgetStatus.reason);
+        safeSend(event.sender, "chat:response:error", {
+          chatId: req.chatId,
+          error: `Budget limit reached: ${budgetStatus.reason}`,
+        });
+        brain?.dispose();
+        trajectory?.release("aborted");
+        return false;
+      }
 
       // Retry loop: if the stream terminates with a transient error, captured text/tool events are replayed into message history, a continuation instruction is appended, and the stream is re-opened.
       while (!abortController.signal.aborted) {
@@ -680,12 +783,12 @@ export async function handleLocalAgentStream(
               ...getAiHeaders({
                 builtinProviderId: modelClient.builtinProviderId,
               }),
-              [DYAD_INTERNAL_REQUEST_ID_HEADER]: dyadRequestId,
+              [BRAIN_INTERNAL_REQUEST_ID_HEADER]: brainRequestId,
             },
             providerOptions: getProviderOptions({
-              dyadAppId: chat.app.id,
-              dyadRequestId,
-              dyadDisableFiles: true, // Local agent uses tools, not file injection
+              brainAppId: chat.app.id,
+              brainRequestId,
+              brainDisableFiles: true, // Local agent uses tools, not file injection
               files: [],
               mentionedAppsCodebases: [],
               builtinProviderId: modelClient.builtinProviderId,
@@ -694,19 +797,12 @@ export async function handleLocalAgentStream(
             maxOutputTokens,
             temperature,
             maxRetries: 2,
-            system: systemPrompt,
+            system: effectiveSystemPrompt,
             messages: attemptMessages,
             tools: allTools,
             stopWhen: [
               stepCountIs(maxToolCallSteps),
               hasToolCall(addIntegrationTool.name),
-              // In plan mode, also stop after writing a plan or exiting plan mode.
-              ...(planModeOnly
-                ? [
-                    hasToolCall(writePlanTool.name),
-                    hasToolCall(exitPlanTool.name),
-                  ]
-                : []),
             ],
             abortSignal: abortController.signal,
             // Inject pending user messages (e.g., images from web_crawl) between steps
@@ -781,26 +877,6 @@ export async function handleLocalAgentStream(
               return result;
             },
             onStepFinish: async (step) => {
-              if (!hasInjectedPlanningQuestionnaireReflection) {
-                const questionnaireError =
-                  getPlanningQuestionnaireErrorFromStep(step);
-                if (questionnaireError) {
-                  pendingUserMessages.push([
-                    {
-                      type: "text",
-                      text: buildPlanningQuestionnaireReflectionMessage(
-                        questionnaireError,
-                        planModeOnly,
-                      ),
-                    },
-                  ]);
-                  hasInjectedPlanningQuestionnaireReflection = true;
-                  logger.info(
-                    `Injected synthetic planning_questionnaire reflection message for chat ${req.chatId}`,
-                  );
-                }
-              }
-
               if (
                 settings.enableContextCompaction === false ||
                 compactedMidTurn ||
@@ -823,6 +899,21 @@ export async function handleLocalAgentStream(
                 !compactionFailedMidTurn
               ) {
                 compactBeforeNextStep = true;
+              }
+
+              // Brain State Machine: record step completion (ADR-001)
+              // M47 fix: recordStep BEFORE CASCADE_STEP_COMPLETED — data must be persisted
+              // before UI signals success. EXECUTION signals the start of the next tool.
+              if (brain && trajectory) {
+                const toolName = step.toolCalls[0]?.toolName ?? "response";
+                trajectory.recordStep(
+                  toolName,
+                  step.toolCalls[0]?.input ?? null,
+                  step.toolResults?.[0]?.output ?? null,
+                  "success",
+                );
+                brain.transitionTo("CASCADE_STEP_COMPLETED", { toolName });
+                brain.transitionTo("EXECUTION", { toolName });
               }
             },
             onFinish: async (response) => {
@@ -850,6 +941,16 @@ export async function handleLocalAgentStream(
                     logger.error("Failed to save token count", err),
                   );
               }
+              // ADR-007: Record Langfuse trace (PII-filtered, truncated)
+              langfuseClient.recordTrace({
+                traceId: `${brainRequestId}-${Date.now()}`,
+                cycleId: brainRequestId,
+                modelName: settings.selectedModel?.name ?? "unknown",
+                role: "agent",
+                inputTokens: response.usage?.inputTokens,
+                outputTokens: response.usage?.outputTokens,
+                promptPreview: req.prompt,
+              });
             },
             onError: (error: any) => {
               const normalizedError = unwrapStreamError(error);
@@ -868,9 +969,8 @@ export async function handleLocalAgentStream(
             for await (const part of streamResult.fullStream) {
               if (abortController.signal.aborted) {
                 logger.log(`Stream aborted for chat ${req.chatId}`);
-                // Clean up pending consent/questionnaire requests to prevent stale UI banners
+                // Clean up pending consent requests to prevent stale UI banners
                 clearPendingConsentsForChat(req.chatId);
-                clearPendingQuestionnairesForChat(req.chatId);
                 break;
               }
 
@@ -1036,7 +1136,7 @@ export async function handleLocalAgentStream(
                 STREAM_RETRY_BASE_DELAY_MS * terminatedRetryCount;
               sendTelemetryEvent("local_agent:terminated_stream_retry", {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(streamError),
                 phase: "stream_iteration",
@@ -1051,7 +1151,7 @@ export async function handleLocalAgentStream(
               "local_agent:terminated_stream_retries_exhausted",
               {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(streamError),
                 phase: "stream_iteration",
@@ -1085,7 +1185,7 @@ export async function handleLocalAgentStream(
                 STREAM_RETRY_BASE_DELAY_MS * terminatedRetryCount;
               sendTelemetryEvent("local_agent:terminated_stream_retry", {
                 chatId: req.chatId,
-                dyadRequestId,
+                brainRequestId,
                 retryCount: terminatedRetryCount,
                 error: String(err),
                 phase: "response_finalization",
@@ -1101,7 +1201,7 @@ export async function handleLocalAgentStream(
                 "local_agent:terminated_stream_retries_exhausted",
                 {
                   chatId: req.chatId,
-                  dyadRequestId,
+                  brainRequestId,
                   retryCount: terminatedRetryCount,
                   error: String(err),
                   phase: "response_finalization",
@@ -1161,7 +1261,6 @@ export async function handleLocalAgentStream(
       if (
         !shouldRunTodoFollowUpPass({
           readOnly,
-          planModeOnly,
           passEndedWithText,
           todos: ctx.todos,
           todoFollowUpLoops,
@@ -1202,7 +1301,7 @@ export async function handleLocalAgentStream(
       logger.info(
         `Chat ${req.chatId} hit step limit of ${maxToolCallSteps} steps`,
       );
-      const stepLimitMessage = `\n\n<dyad-step-limit steps="${totalStepsExecuted}" limit="${maxToolCallSteps}">Automatically paused after ${totalStepsExecuted} tool calls.</dyad-step-limit>`;
+      const stepLimitMessage = `\n\n<brain-step-limit steps="${totalStepsExecuted}" limit="${maxToolCallSteps}">Automatically paused after ${totalStepsExecuted} tool calls.</brain-step-limit>`;
       fullResponse += stepLimitMessage;
       await updateResponseInDb(placeholderMessageId, fullResponse);
       sendResponseChunk(
@@ -1230,8 +1329,8 @@ export async function handleLocalAgentStream(
       logger.warn("Failed to save AI messages JSON:", err);
     }
 
-    // In read-only and plan mode, skip deploys and commits
-    if (!readOnly && !planModeOnly) {
+    // In read-only mode, skip deploys and commits
+    if (!readOnly) {
       // Deploy all Supabase functions if shared modules changed
       await deployAllFunctionsIfNeeded(ctx);
 
@@ -1270,12 +1369,20 @@ export async function handleLocalAgentStream(
       chatSummary: ctx.chatSummary,
     } satisfies ChatResponseEnd);
 
+    // Brain: finalize (ADR-001)
+    brain?.transitionTo("DONE");
+    brain?.dispose();
+    trajectory?.release("done");
+
     return true; // Success
   } catch (error) {
-    // Clean up any pending consent/questionnaire requests for this chat to prevent
+    // Clean up any pending consent requests for this chat to prevent
     // stale UI banners and orphaned promises
     clearPendingConsentsForChat(req.chatId);
-    clearPendingQuestionnairesForChat(req.chatId);
+
+    // Brain: cleanup on error/cancel (ADR-001)
+    brain?.dispose();
+    trajectory?.release(abortController.signal.aborted ? "aborted" : "error");
 
     if (abortController.signal.aborted) {
       // Handle cancellation
@@ -1294,305 +1401,6 @@ export async function handleLocalAgentStream(
       error: `Error: ${getErrorMessage(error)}`,
     });
     return false; // Error - don't consume quota
-  }
-}
-
-function buildTerminatedRetryContinuationInstruction(): ModelMessage {
-  return {
-    role: "user",
-    content: [{ type: "text", text: STREAM_CONTINUE_MESSAGE }],
-  };
-}
-
-function unwrapStreamError(error: unknown): unknown {
-  if (isRecord(error) && "error" in error) {
-    return error.error;
-  }
-  return error;
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return `${error.name}: ${error.message}`;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  if (isRecord(error)) {
-    if (typeof error.message === "string" && error.message.length > 0) {
-      return error.message;
-    }
-    if ("error" in error) {
-      return getErrorMessage(error.error);
-    }
-    if ("cause" in error) {
-      return getErrorMessage(error.cause);
-    }
-  }
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
-}
-
-function isTerminatedStreamError(error: unknown): boolean {
-  const normalized = unwrapStreamError(error);
-  const message = getErrorMessage(normalized).toLowerCase();
-  if (message.includes("typeerror: terminated") || message === "terminated") {
-    return true;
-  }
-  const cause =
-    isRecord(normalized) && "cause" in normalized
-      ? normalized.cause
-      : undefined;
-  if (cause) {
-    return isTerminatedStreamError(cause);
-  }
-  return false;
-}
-
-function isRetryableProviderStreamError(error: unknown): boolean {
-  const normalized = unwrapStreamError(error);
-  if (!isRecord(normalized)) {
-    return false;
-  }
-
-  const statusCode =
-    (typeof normalized.statusCode === "number" && normalized.statusCode) ||
-    (typeof normalized.status === "number" && normalized.status) ||
-    (isRecord(normalized.response) &&
-    typeof normalized.response.status === "number"
-      ? normalized.response.status
-      : undefined);
-
-  if (
-    typeof statusCode === "number" &&
-    (statusCode >= 500 || RETRYABLE_STREAM_ERROR_STATUS_CODES.has(statusCode))
-  ) {
-    return true;
-  }
-
-  const errorString =
-    [
-      typeof normalized.message === "string" ? normalized.message : undefined,
-      typeof normalized.code === "string" ? normalized.code : undefined,
-      typeof normalized.type === "string" ? normalized.type : undefined,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase() || getErrorMessage(normalized).toLowerCase();
-
-  return RETRYABLE_STREAM_ERROR_PATTERNS.some((pattern) =>
-    errorString.includes(pattern),
-  );
-}
-
-function shouldRetryTransientStreamError(params: {
-  error: unknown;
-  retryCount: number;
-  aborted: boolean;
-}): boolean {
-  const { error, retryCount, aborted } = params;
-  return (
-    !aborted &&
-    retryCount < MAX_TERMINATED_STREAM_RETRIES &&
-    (isTerminatedStreamError(error) || isRetryableProviderStreamError(error))
-  );
-}
-
-function maybeCaptureRetryReplayEvent(
-  retryReplayEvents: RetryReplayEvent[],
-  part: unknown,
-): void {
-  if (!isRecord(part) || typeof part.type !== "string") {
-    return;
-  }
-
-  if (
-    part.type === "tool-call" &&
-    typeof part.toolCallId === "string" &&
-    typeof part.toolName === "string"
-  ) {
-    // Keep one emitted tool-call event per toolCallId.
-    if (
-      retryReplayEvents.some(
-        (event) =>
-          event.type === "tool-call" && event.toolCallId === part.toolCallId,
-      )
-    ) {
-      return;
-    }
-
-    retryReplayEvents.push({
-      type: "tool-call",
-      toolCallId: part.toolCallId,
-      toolName: part.toolName,
-      input:
-        typeof part.input === "object" && part.input !== null ? part.input : {},
-    });
-    return;
-  }
-
-  if (
-    part.type === "tool-result" &&
-    typeof part.toolCallId === "string" &&
-    typeof part.toolName === "string"
-  ) {
-    // Keep one emitted tool-result event per toolCallId.
-    if (
-      retryReplayEvents.some(
-        (event) =>
-          event.type === "tool-result" && event.toolCallId === part.toolCallId,
-      )
-    ) {
-      return;
-    }
-
-    retryReplayEvents.push({
-      type: "tool-result",
-      toolCallId: part.toolCallId,
-      toolName: part.toolName,
-      output: part.output,
-    });
-  }
-}
-
-function maybeAppendRetryReplayForRetry(params: {
-  retryReplayEvents: RetryReplayEvent[];
-  currentMessageHistoryRef: ModelMessage[];
-  accumulatedAiMessagesRef: ModelMessage[];
-  onCurrentMessageHistoryUpdate: (next: ModelMessage[]) => void;
-}) {
-  const {
-    retryReplayEvents,
-    currentMessageHistoryRef,
-    accumulatedAiMessagesRef,
-    onCurrentMessageHistoryUpdate,
-  } = params;
-  const replayMessages: ModelMessage[] = [];
-  const pendingAssistantParts: Array<
-    | { type: "text"; text: string }
-    | {
-        type: "tool-call";
-        toolCallId: string;
-        toolName: string;
-        input: unknown;
-      }
-  > = [];
-  const toolCallsWithResult = new Set<string>();
-  const toolResultsWithCall = new Set<string>();
-
-  for (const event of retryReplayEvents) {
-    if (event.type === "tool-call") {
-      toolResultsWithCall.add(event.toolCallId);
-      continue;
-    }
-    if (event.type === "tool-result") {
-      toolCallsWithResult.add(event.toolCallId);
-    }
-  }
-
-  const completedToolExchangeIds = new Set(
-    [...toolCallsWithResult].filter((toolCallId) =>
-      toolResultsWithCall.has(toolCallId),
-    ),
-  );
-
-  const flushPendingAssistantMessage = () => {
-    if (pendingAssistantParts.length === 0) {
-      return;
-    }
-    replayMessages.push({
-      role: "assistant",
-      content: [...pendingAssistantParts],
-    });
-    pendingAssistantParts.length = 0;
-  };
-
-  for (const event of retryReplayEvents) {
-    if (event.type === "assistant-text") {
-      if (!event.text.trim()) {
-        continue;
-      }
-      pendingAssistantParts.push({ type: "text", text: event.text });
-      continue;
-    }
-
-    if (event.type === "tool-call") {
-      if (!completedToolExchangeIds.has(event.toolCallId)) {
-        continue;
-      }
-      pendingAssistantParts.push({
-        type: "tool-call",
-        toolCallId: event.toolCallId,
-        toolName: event.toolName,
-        input: event.input,
-      });
-      continue;
-    }
-
-    if (!completedToolExchangeIds.has(event.toolCallId)) {
-      continue;
-    }
-    flushPendingAssistantMessage();
-    replayMessages.push({
-      role: "tool",
-      content: [
-        {
-          type: "tool-result",
-          toolCallId: event.toolCallId,
-          toolName: event.toolName,
-          output: toToolResultOutput(event.output),
-        },
-      ],
-    });
-  }
-  flushPendingAssistantMessage();
-
-  if (replayMessages.length === 0) {
-    return;
-  }
-
-  onCurrentMessageHistoryUpdate([
-    ...currentMessageHistoryRef,
-    ...replayMessages,
-  ]);
-  accumulatedAiMessagesRef.push(...replayMessages);
-}
-
-function maybeCaptureRetryReplayText(
-  retryReplayEvents: RetryReplayEvent[] | null,
-  text: string,
-): void {
-  if (!retryReplayEvents || text.length === 0) {
-    return;
-  }
-
-  const lastEvent = retryReplayEvents[retryReplayEvents.length - 1];
-  if (lastEvent?.type === "assistant-text") {
-    lastEvent.text += text;
-    return;
-  }
-
-  retryReplayEvents.push({
-    type: "assistant-text",
-    text,
-  });
-}
-
-async function delay(ms: number): Promise<void> {
-  await new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-function toToolResultOutput(value: unknown): { type: "text"; value: string } {
-  if (typeof value === "string") {
-    return { type: "text", value };
-  }
-  try {
-    return { type: "text", value: JSON.stringify(value) };
-  } catch {
-    return { type: "text", value: String(value) };
   }
 }
 
@@ -1639,53 +1447,8 @@ function sendResponseChunk(
   }
 }
 
-function getPlanningQuestionnaireErrorFromStep(step: {
-  content?: unknown;
-}): string | null {
-  if (!Array.isArray(step.content)) {
-    return null;
-  }
-
-  for (const part of step.content) {
-    if (!isRecord(part) || part.toolName !== PLANNING_QUESTIONNAIRE_TOOL_NAME) {
-      continue;
-    }
-
-    if (part.type === "tool-error") {
-      return typeof part.error === "string" ? part.error : "Unknown tool error";
-    }
-
-    if (
-      part.type === "tool-result" &&
-      typeof part.output === "string" &&
-      part.output.startsWith("Error:")
-    ) {
-      return part.output;
-    }
-  }
-
-  return null;
-}
-
-function buildPlanningQuestionnaireReflectionMessage(
-  errorDetail?: string,
-  planModeOnly?: boolean,
-): string {
-  const base = "Your planning_questionnaire tool call had a format error.";
-  const detail = errorDetail ? ` The error was: ${errorDetail}` : "";
-  if (planModeOnly) {
-    return `[System]${base}${detail} Review the tool's input schema, fix the issue, and re-call planning_questionnaire with correct arguments.`;
-  }
-  return `[System]${base}${detail} Skip the questionnaire step and proceed directly to the planning phase.`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 function shouldRunTodoFollowUpPass(params: {
   readOnly: boolean;
-  planModeOnly: boolean;
   passEndedWithText: boolean;
   todos: AgentContext["todos"];
   todoFollowUpLoops: number;
@@ -1693,7 +1456,6 @@ function shouldRunTodoFollowUpPass(params: {
 }): boolean {
   const {
     readOnly,
-    planModeOnly,
     passEndedWithText,
     todos,
     todoFollowUpLoops,
@@ -1701,7 +1463,6 @@ function shouldRunTodoFollowUpPass(params: {
   } = params;
   return (
     !readOnly &&
-    !planModeOnly &&
     passEndedWithText &&
     hasIncompleteTodos(todos) &&
     todoFollowUpLoops < maxTodoFollowUpLoops
@@ -1753,7 +1514,7 @@ async function getMcpTools(
               const { serverName, toolName } = parseMcpToolKey(key);
               const content = JSON.stringify(args, null, 2);
               ctx.onXmlComplete(
-                `<dyad-mcp-tool-call server="${serverName}" tool="${toolName}">\n${content}\n</dyad-mcp-tool-call>`,
+                `<brain-mcp-tool-call server="${serverName}" tool="${toolName}">\n${content}\n</brain-mcp-tool-call>`,
               );
 
               const res = await mcpTool.execute(args, execCtx);
@@ -1761,7 +1522,7 @@ async function getMcpTools(
                 typeof res === "string" ? res : JSON.stringify(res);
 
               ctx.onXmlComplete(
-                `<dyad-mcp-tool-result server="${serverName}" tool="${toolName}">\n${resultStr}\n</dyad-mcp-tool-result>`,
+                `<brain-mcp-tool-result server="${serverName}" tool="${toolName}">\n${resultStr}\n</brain-mcp-tool-result>`,
               );
 
               return resultStr;
@@ -1771,7 +1532,7 @@ async function getMcpTools(
               const errorStack =
                 error instanceof Error && error.stack ? error.stack : "";
               ctx.onXmlComplete(
-                `<dyad-output type="error" message="MCP tool '${key}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorStack || errorMessage)}</dyad-output>`,
+                `<brain-output type="error" message="MCP tool '${key}' failed: ${escapeXmlAttr(errorMessage)}">${escapeXmlContent(errorStack || errorMessage)}</brain-output>`,
               );
               throw error;
             }

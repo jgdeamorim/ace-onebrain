@@ -29,10 +29,10 @@ export async function executeAddDependency({
   // Update the message content with the installation results
   const updatedContent = message.content.replace(
     new RegExp(
-      `<dyad-add-dependency packages="${packages.join(" ")}">[^<]*</dyad-add-dependency>`,
+      `<brain-add-dependency packages="${packages.join(" ")}">[^<]*</brain-add-dependency>`,
       "g",
     ),
-    `<dyad-add-dependency packages="${packages.join(" ")}">${installResults}</dyad-add-dependency>`,
+    `<brain-add-dependency packages="${packages.join(" ")}">${installResults}</brain-add-dependency>`,
   );
 
   // Save the updated message back to the database

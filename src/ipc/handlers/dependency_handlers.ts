@@ -1,11 +1,11 @@
 import { db } from "../../db";
 import { messages, apps, chats } from "../../db/schema";
 import { eq } from "drizzle-orm";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import { executeAddDependency } from "../processors/executeAddDependency";
 import { createLoggedHandler } from "./safe_handle";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("dependency_handlers");
 const handle = createLoggedHandler(logger);
@@ -28,7 +28,7 @@ export function registerDependencyHandlers() {
       });
 
       if (!chat) {
-        throw new DyadError(`Chat ${chatId} not found`, DyadErrorKind.NotFound);
+        throw new BrainError(`Chat ${chatId} not found`, BrainErrorKind.NotFound);
       }
 
       // Get the app using the appId from the chat
@@ -37,9 +37,9 @@ export function registerDependencyHandlers() {
       });
 
       if (!app) {
-        throw new DyadError(
+        throw new BrainError(
           `App for chat ${chatId} not found`,
-          DyadErrorKind.NotFound,
+          BrainErrorKind.NotFound,
         );
       }
 
@@ -47,7 +47,7 @@ export function registerDependencyHandlers() {
         .reverse()
         .find((m) =>
           m.content.includes(
-            `<dyad-add-dependency packages="${packages.join(" ")}">`,
+            `<brain-add-dependency packages="${packages.join(" ")}">`,
           ),
         );
 
@@ -60,7 +60,7 @@ export function registerDependencyHandlers() {
       executeAddDependency({
         packages,
         message,
-        appPath: getDyadAppPath(app.path),
+        appPath: getBrainAppPath(app.path),
       });
     },
   );

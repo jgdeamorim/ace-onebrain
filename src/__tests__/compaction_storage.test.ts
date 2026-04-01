@@ -14,9 +14,9 @@ describe("transformToolTags", () => {
 
   it("transforms tool-call tags to shorter tool-use tags", () => {
     const content = `Let me read that file.
-<dyad-mcp-tool-call server="filesystem" tool="read_file">
+<brain-mcp-tool-call server="filesystem" tool="read_file">
 {"path": "/src/index.ts"}
-</dyad-mcp-tool-call>`;
+</brain-mcp-tool-call>`;
 
     const result = transformToolTags(content);
     expect(result).toContain('<tool-use name="read_file" server="filesystem">');
@@ -26,9 +26,9 @@ describe("transformToolTags", () => {
   });
 
   it("transforms tool-result tags and includes char count", () => {
-    const content = `<dyad-mcp-tool-result server="filesystem" tool="read_file">
+    const content = `<brain-mcp-tool-result server="filesystem" tool="read_file">
 short result
-</dyad-mcp-tool-result>`;
+</brain-mcp-tool-result>`;
 
     const result = transformToolTags(content);
     expect(result).toContain(
@@ -42,9 +42,9 @@ short result
 
   it("truncates large tool results", () => {
     const longContent = "x".repeat(TOOL_RESULT_TRUNCATION_LIMIT + 100);
-    const content = `<dyad-mcp-tool-result server="filesystem" tool="read_file">
+    const content = `<brain-mcp-tool-result server="filesystem" tool="read_file">
 ${longContent}
-</dyad-mcp-tool-result>`;
+</brain-mcp-tool-result>`;
 
     const result = transformToolTags(content);
     expect(result).toContain(`chars="${longContent.length}"`);
@@ -56,9 +56,9 @@ ${longContent}
 
   it("does not truncate results at exactly the limit", () => {
     const exactContent = "y".repeat(TOOL_RESULT_TRUNCATION_LIMIT);
-    const content = `<dyad-mcp-tool-result server="fs" tool="read">
+    const content = `<brain-mcp-tool-result server="fs" tool="read">
 ${exactContent}
-</dyad-mcp-tool-result>`;
+</brain-mcp-tool-result>`;
 
     const result = transformToolTags(content);
     expect(result).not.toContain("truncated");
@@ -67,18 +67,18 @@ ${exactContent}
 
   it("handles multiple tool calls and results in one message", () => {
     const content = `I'll read both files.
-<dyad-mcp-tool-call server="fs" tool="read_file">
+<brain-mcp-tool-call server="fs" tool="read_file">
 {"path": "/a.ts"}
-</dyad-mcp-tool-call>
-<dyad-mcp-tool-result server="fs" tool="read_file">
+</brain-mcp-tool-call>
+<brain-mcp-tool-result server="fs" tool="read_file">
 contents of a
-</dyad-mcp-tool-result>
-<dyad-mcp-tool-call server="fs" tool="read_file">
+</brain-mcp-tool-result>
+<brain-mcp-tool-call server="fs" tool="read_file">
 {"path": "/b.ts"}
-</dyad-mcp-tool-call>
-<dyad-mcp-tool-result server="fs" tool="read_file">
+</brain-mcp-tool-call>
+<brain-mcp-tool-result server="fs" tool="read_file">
 contents of b
-</dyad-mcp-tool-result>`;
+</brain-mcp-tool-result>`;
 
     const result = transformToolTags(content);
     // Both tool calls transformed
@@ -89,19 +89,19 @@ contents of b
 
   it("preserves text between tool calls", () => {
     const content = `First I'll check the file.
-<dyad-mcp-tool-call server="fs" tool="read_file">
+<brain-mcp-tool-call server="fs" tool="read_file">
 {"path": "/a.ts"}
-</dyad-mcp-tool-call>
-<dyad-mcp-tool-result server="fs" tool="read_file">
+</brain-mcp-tool-call>
+<brain-mcp-tool-result server="fs" tool="read_file">
 ok
-</dyad-mcp-tool-result>
+</brain-mcp-tool-result>
 Now let me modify it.
-<dyad-mcp-tool-call server="fs" tool="write_file">
+<brain-mcp-tool-call server="fs" tool="write_file">
 {"path": "/a.ts", "content": "new"}
-</dyad-mcp-tool-call>
-<dyad-mcp-tool-result server="fs" tool="write_file">
+</brain-mcp-tool-call>
+<brain-mcp-tool-result server="fs" tool="write_file">
 success
-</dyad-mcp-tool-result>`;
+</brain-mcp-tool-result>`;
 
     const result = transformToolTags(content);
     expect(result).toContain("First I'll check the file.");
@@ -142,7 +142,7 @@ describe("formatAsTranscript", () => {
       { role: "user", content: "Read my file" },
       {
         role: "assistant",
-        content: `Sure.\n<dyad-mcp-tool-call server="fs" tool="read_file">\n{"path": "/a.ts"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="read_file">\nshort\n</dyad-mcp-tool-result>`,
+        content: `Sure.\n<brain-mcp-tool-call server="fs" tool="read_file">\n{"path": "/a.ts"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="read_file">\nshort\n</brain-mcp-tool-result>`,
       },
     ];
 
@@ -174,7 +174,7 @@ describe("formatAsTranscript", () => {
       { role: "user", content: "Read the big file" },
       {
         role: "assistant",
-        content: `Here it is.\n<dyad-mcp-tool-call server="fs" tool="read_file">\n{"path": "/big.ts"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="read_file">\n${largeResult}\n</dyad-mcp-tool-result>\nThat's a lot of content.`,
+        content: `Here it is.\n<brain-mcp-tool-call server="fs" tool="read_file">\n{"path": "/big.ts"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="read_file">\n${largeResult}\n</brain-mcp-tool-result>\nThat's a lot of content.`,
       },
     ];
 
@@ -195,12 +195,12 @@ describe("formatAsTranscript", () => {
       { role: "user", content: "What's in index.ts?" },
       {
         role: "assistant",
-        content: `Let me check.\n<dyad-mcp-tool-call server="fs" tool="read_file">\n{"path": "/src/index.ts"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="read_file">\nexport default App;\n</dyad-mcp-tool-result>\nIt exports App.`,
+        content: `Let me check.\n<brain-mcp-tool-call server="fs" tool="read_file">\n{"path": "/src/index.ts"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="read_file">\nexport default App;\n</brain-mcp-tool-result>\nIt exports App.`,
       },
       { role: "user", content: "Now rename App to Main everywhere." },
       {
         role: "assistant",
-        content: `I'll update both files.\n<dyad-mcp-tool-call server="fs" tool="write_file">\n{"path": "/src/index.ts", "content": "export default Main;"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="write_file">\nsuccess\n</dyad-mcp-tool-result>\n<dyad-mcp-tool-call server="fs" tool="write_file">\n{"path": "/src/app.ts", "content": "const Main = () => {};"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="write_file">\nsuccess\n</dyad-mcp-tool-result>\nDone, renamed in both files.`,
+        content: `I'll update both files.\n<brain-mcp-tool-call server="fs" tool="write_file">\n{"path": "/src/index.ts", "content": "export default Main;"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="write_file">\nsuccess\n</brain-mcp-tool-result>\n<brain-mcp-tool-call server="fs" tool="write_file">\n{"path": "/src/app.ts", "content": "const Main = () => {};"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="write_file">\nsuccess\n</brain-mcp-tool-result>\nDone, renamed in both files.`,
       },
       { role: "user", content: "Thanks!" },
     ];
@@ -234,19 +234,19 @@ describe("formatAsTranscript", () => {
         role: "assistant",
         content: [
           "I'll search first.",
-          '<dyad-mcp-tool-call server="search" tool="grep">',
+          '<brain-mcp-tool-call server="search" tool="grep">',
           '{"pattern": "TODO"}',
-          "</dyad-mcp-tool-call>",
-          '<dyad-mcp-tool-result server="search" tool="grep">',
+          "</brain-mcp-tool-call>",
+          '<brain-mcp-tool-result server="search" tool="grep">',
           "src/a.ts:3: // TODO fix",
-          "</dyad-mcp-tool-result>",
+          "</brain-mcp-tool-result>",
           "Found one. Now writing the fix.",
-          '<dyad-mcp-tool-call server="filesystem" tool="write_file">',
+          '<brain-mcp-tool-call server="filesystem" tool="write_file">',
           '{"path": "/src/a.ts", "content": "fixed"}',
-          "</dyad-mcp-tool-call>",
-          '<dyad-mcp-tool-result server="filesystem" tool="write_file">',
+          "</brain-mcp-tool-call>",
+          '<brain-mcp-tool-result server="filesystem" tool="write_file">',
           "ok",
-          "</dyad-mcp-tool-result>",
+          "</brain-mcp-tool-result>",
         ].join("\n"),
       },
     ];
@@ -301,7 +301,7 @@ describe("formatAsTranscript", () => {
       { role: "user", content: "Yes, check package.json" },
       {
         role: "assistant",
-        content: `Sure.\n<dyad-mcp-tool-call server="fs" tool="read_file">\n{"path": "/package.json"}\n</dyad-mcp-tool-call>\n<dyad-mcp-tool-result server="fs" tool="read_file">\n{"dependencies":{"react":"^18"}}\n</dyad-mcp-tool-result>\nYou already have React 18!`,
+        content: `Sure.\n<brain-mcp-tool-call server="fs" tool="read_file">\n{"path": "/package.json"}\n</brain-mcp-tool-call>\n<brain-mcp-tool-result server="fs" tool="read_file">\n{"dependencies":{"react":"^18"}}\n</brain-mcp-tool-result>\nYou already have React 18!`,
       },
       { role: "user", content: "Great, that's all I needed." },
       { role: "assistant", content: "Happy to help!" },

@@ -1,0 +1,42 @@
+FROM node:24-bookworm-slim
+
+# git para operações OODA
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Daemon bundle pré-compilado no host (esbuild, ~14MB)
+COPY dist/daemon.js ./dist/
+
+# Módulos externos necessários em runtime (copiados do host — mesma glibc bookworm)
+COPY node_modules/better-sqlite3   ./node_modules/better-sqlite3/
+COPY node_modules/electron-log     ./node_modules/electron-log/
+COPY node_modules/dugite           ./node_modules/dugite/
+COPY node_modules/isomorphic-git   ./node_modules/isomorphic-git/
+COPY node_modules/bindings         ./node_modules/bindings/
+COPY node_modules/file-uri-to-path ./node_modules/file-uri-to-path/
+
+# Electron stub — substitui require('electron') por no-ops em modo daemon
+COPY docker/electron-stub.js ./node_modules/electron/index.js
+RUN echo '{"name":"electron","version":"0.0.0","main":"index.js"}' \
+    > ./node_modules/electron/package.json
+
+# Symlink: /app/userData → /data (volume persistente)
+# getUserDataPath() resolve './userData' relativo a /app
+# userData → /data (volume persistente). Criado em runtime pelo entrypoint.
+# O VOLUME cria /data após o RUN, então o symlink é feito via entrypoint.
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && \
+    git config --global --add safe.directory /workspace || true
+
+# Data dir persistente (settings.json + sqlite.db)
+VOLUME ["/data"]
+
+ENV NODE_ENV=production
+ENV ONEBRAIN_DATA_DIR=/data
+
+EXPOSE 9091
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["node", "dist/daemon.js"]

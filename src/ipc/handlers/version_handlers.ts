@@ -4,7 +4,7 @@ import { desc, eq, and, gt, gte } from "drizzle-orm";
 import type { GitCommit } from "../git_types";
 import fs from "node:fs";
 import path from "node:path";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import { withLock } from "../utils/lock_utils";
 import log from "electron-log";
 import { createTypedHandler } from "./base";
@@ -32,7 +32,7 @@ import {
 } from "../utils/app_env_var_utils";
 import { storeDbTimestampAtCurrentVersion } from "../utils/neon_timestamp_utils";
 import { retryOnLocked } from "../utils/retryOnLocked";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("version_handlers");
 
@@ -78,7 +78,7 @@ export function registerVersionHandlers() {
       return [];
     }
 
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
 
     // Just return an empty array if the app is not a git repo.
     if (!fs.existsSync(path.join(appPath, ".git"))) {
@@ -125,14 +125,14 @@ export function registerVersionHandlers() {
     });
 
     if (!app) {
-      throw new DyadError("App not found", DyadErrorKind.NotFound);
+      throw new BrainError("App not found", BrainErrorKind.NotFound);
     }
 
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
 
     // Return appropriate result if the app is not a git repo
     if (!fs.existsSync(path.join(appPath, ".git"))) {
-      throw new DyadError("Not a git repository", DyadErrorKind.External);
+      throw new BrainError("Not a git repository", BrainErrorKind.External);
     }
 
     try {
@@ -143,9 +143,9 @@ export function registerVersionHandlers() {
       };
     } catch (error: any) {
       logger.error(`Error getting current branch for app ${appId}:`, error);
-      throw new DyadError(
+      throw new BrainError(
         `Failed to get current branch: ${error.message}`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
   });
@@ -160,10 +160,10 @@ export function registerVersionHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
-      const appPath = getDyadAppPath(app.path);
+      const appPath = getBrainAppPath(app.path);
       // Get the current commit hash before reverting
       const currentCommitHash = await getCurrentCommitHash({
         path: appPath,
@@ -294,9 +294,9 @@ export function registerVersionHandlers() {
 
             const preserveBranchId = response.data.branch.parent_id;
             if (!preserveBranchId) {
-              throw new DyadError(
+              throw new BrainError(
                 "Preserve branch ID not found",
-                DyadErrorKind.NotFound,
+                BrainErrorKind.NotFound,
               );
             }
             logger.info(
@@ -380,7 +380,7 @@ export function registerVersionHandlers() {
       });
 
       if (!app) {
-        throw new DyadError("App not found", DyadErrorKind.NotFound);
+        throw new BrainError("App not found", BrainErrorKind.NotFound);
       }
 
       if (
@@ -444,7 +444,7 @@ export function registerVersionHandlers() {
           }
         }
       }
-      const fullAppPath = getDyadAppPath(app.path);
+      const fullAppPath = getBrainAppPath(app.path);
       await gitCheckout({
         path: fullAppPath,
         ref: gitRef,

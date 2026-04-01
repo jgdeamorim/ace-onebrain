@@ -1,5 +1,5 @@
 import { IpcMainInvokeEvent } from "electron";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { readSettings } from "../../main/settings";
 import {
   gitMergeAbort,
@@ -21,7 +21,7 @@ import {
   gitAddAll,
   gitCommit,
 } from "../utils/git_utils";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import { db } from "../../db";
 import { apps } from "../../db/schema";
 import { eq } from "drizzle-orm";
@@ -45,8 +45,8 @@ async function handleAbortMerge(
   { appId }: GitBranchAppIdParams,
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   await gitMergeAbort({ path: appPath });
 }
@@ -59,16 +59,16 @@ async function handleFetchFromGithub(
   const settings = readSettings();
   const accessToken = settings.githubAccessToken?.value;
   if (!accessToken) {
-    throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+    throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
   }
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app || !app.githubOrg || !app.githubRepo) {
-    throw new DyadError(
+    throw new BrainError(
       "App is not linked to a GitHub repo.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
 
   await gitFetch({
     path: appPath,
@@ -84,15 +84,15 @@ async function handleCreateBranch(
 ): Promise<void> {
   // Validate branch name
   if (!branch || branch.length === 0 || branch.length > 255) {
-    throw new DyadError(
+    throw new BrainError(
       "Branch name must be between 1 and 255 characters",
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   }
   if (!/^[a-zA-Z0-9/_.-]+$/.test(branch) || /\.\./.test(branch)) {
-    throw new DyadError(
+    throw new BrainError(
       "Branch name contains invalid characters",
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   }
   if (
@@ -104,11 +104,11 @@ async function handleCreateBranch(
     branch.endsWith("/") ||
     branch.includes("@{")
   ) {
-    throw new DyadError("Invalid branch name", DyadErrorKind.Validation);
+    throw new BrainError("Invalid branch name", BrainErrorKind.Validation);
   }
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   await gitCreateBranch({
     path: appPath,
@@ -122,8 +122,8 @@ export async function handleDeleteBranch(
   { appId, branch }: GitBranchParams,
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   // Check if branch exists locally
   const localBranches = await gitListBranches({ path: appPath });
@@ -146,9 +146,9 @@ export async function handleDeleteBranch(
         `Failed to list remote branches while checking for branch '${branch}' to delete.`,
         error,
       );
-      throw new DyadError(
+      throw new BrainError(
         `Branch '${branch}' does not exist locally and remote branches could not be checked. Please try again later.`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -162,14 +162,14 @@ export async function handleDeleteBranch(
 
     // Branch only exists remotely - inform user they need to delete it on GitHub
     if (app.githubOrg && app.githubRepo) {
-      throw new DyadError(
+      throw new BrainError(
         `Branch '${branch}' only exists on the remote. To delete it, please delete the branch on GitHub directly. Visit https://github.com/${app.githubOrg}/${app.githubRepo}/branches to manage remote branches.`,
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
-    throw new DyadError(
+    throw new BrainError(
       `Branch '${branch}' only exists on the remote and cannot be deleted locally. Please delete it from your remote Git hosting provider.`,
-      DyadErrorKind.Conflict,
+      BrainErrorKind.Conflict,
     );
   }
 }
@@ -179,8 +179,8 @@ async function handleSwitchBranch(
   { appId, branch }: GitBranchParams,
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   // Check for merge or rebase in progress before attempting to switch
   // This provides structured error codes instead of relying on string matching
@@ -216,10 +216,10 @@ async function handleSwitchBranch(
       lowerMessage.includes("would be overwritten") ||
       lowerMessage.includes("please commit or stash")
     ) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to switch branch: uncommitted changes detected. ` +
           "Please commit or stash your changes manually and try again.",
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
     throw checkoutError;
@@ -239,8 +239,8 @@ async function handleRenameBranch(
   { appId, oldBranch, newBranch }: RenameGitBranchParams,
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   // Check if we're renaming the current branch BEFORE renaming to avoid race conditions
   const currentBranch = await gitCurrentBranch({ path: appPath });
@@ -265,9 +265,9 @@ async function handleRenameBranch(
 }
 
 // Custom error class for merge conflicts (name kept for UI checks)
-class MergeConflictError extends DyadError {
+class MergeConflictError extends BrainError {
   constructor(message: string) {
-    super(message, DyadErrorKind.Conflict);
+    super(message, BrainErrorKind.Conflict);
     this.name = "MergeConflictError";
   }
 }
@@ -277,8 +277,8 @@ async function handleMergeBranch(
   { appId, branch }: GitBranchParams,
 ): Promise<void> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   // Check if branch exists locally, if not, check if it's a remote branch
   const localBranches = await gitListBranches({ path: appPath });
@@ -322,10 +322,10 @@ async function handleMergeBranch(
       lowerMessage.includes("would be overwritten") ||
       lowerMessage.includes("please commit or stash")
     ) {
-      throw new DyadError(
+      throw new BrainError(
         `Failed to merge branch: uncommitted changes detected. ` +
           "Please commit or stash your changes manually and try again.",
-        DyadErrorKind.Conflict,
+        BrainErrorKind.Conflict,
       );
     }
 
@@ -339,8 +339,8 @@ async function handleListLocalBranches(
   { appId }: GitBranchAppIdParams,
 ): Promise<{ branches: string[]; current: string | null }> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   const branches = await gitListBranches({ path: appPath });
   const current = await gitCurrentBranch({ path: appPath });
@@ -352,8 +352,8 @@ async function handleListRemoteBranches(
   { appId, remote = "origin" }: { appId: number; remote?: string },
 ): Promise<string[]> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   const branches = await gitListRemoteBranches({ path: appPath, remote });
   return branches;
@@ -364,8 +364,8 @@ async function handleGetUncommittedFiles(
   { appId }: GitBranchAppIdParams,
 ): Promise<UncommittedFile[]> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   return getGitUncommittedFilesWithStatus({ path: appPath });
 }
@@ -375,8 +375,8 @@ async function handleCommitChanges(
   { appId, message }: { appId: number; message: string },
 ): Promise<string> {
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
-  if (!app) throw new DyadError("App not found", DyadErrorKind.NotFound);
-  const appPath = getDyadAppPath(app.path);
+  if (!app) throw new BrainError("App not found", BrainErrorKind.NotFound);
+  const appPath = getBrainAppPath(app.path);
 
   return withLock(appId, async () => {
     // Check for merge or rebase in progress
@@ -412,16 +412,16 @@ async function handlePullFromGithub(
   const settings = readSettings();
   const accessToken = settings.githubAccessToken?.value;
   if (!accessToken) {
-    throw new DyadError("Not authenticated with GitHub.", DyadErrorKind.Auth);
+    throw new BrainError("Not authenticated with GitHub.", BrainErrorKind.Auth);
   }
   const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
   if (!app || !app.githubOrg || !app.githubRepo) {
-    throw new DyadError(
+    throw new BrainError(
       "App is not linked to a GitHub repo.",
-      DyadErrorKind.Precondition,
+      BrainErrorKind.Precondition,
     );
   }
-  const appPath = getDyadAppPath(app.path);
+  const appPath = getBrainAppPath(app.path);
   const currentBranch = await gitCurrentBranch({ path: appPath });
 
   try {

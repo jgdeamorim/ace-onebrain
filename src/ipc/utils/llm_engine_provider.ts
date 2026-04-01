@@ -7,9 +7,9 @@ import {
 } from "@ai-sdk/provider-utils";
 
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { getExtraProviderOptions } from "./thinking_utils";
-import { DYAD_INTERNAL_REQUEST_ID_HEADER } from "./provider_options";
+import { BRAIN_INTERNAL_REQUEST_ID_HEADER } from "./provider_options";
 import type { UserSettings } from "../../lib/schemas";
 import type { LanguageModel } from "ai";
 
@@ -42,7 +42,7 @@ or to provide a custom fetch implementation for e.g. testing.
 */
   fetch?: FetchFunction;
 
-  dyadOptions: {
+  brainOptions: {
     enableLazyEdits?: boolean;
     enableSmartFilesContext?: boolean;
     enableWebSearch?: boolean;
@@ -50,7 +50,7 @@ or to provide a custom fetch implementation for e.g. testing.
   settings: UserSettings;
 }
 
-export interface DyadEngineProvider {
+export interface BrainEngineProvider {
   /**
 Creates a model for text generation.
 */
@@ -64,11 +64,11 @@ Creates a chat model for text generation.
   responses(modelId: ExampleChatModelId, chatParams: ChatParams): LanguageModel;
 }
 
-export function createDyadEngine(
+export function createBrainEngine(
   options: ExampleProviderSettings,
-): DyadEngineProvider {
+): BrainEngineProvider {
   const baseURL = withoutTrailingSlash(options.baseURL);
-  logger.info("creating dyad engine with baseURL", baseURL);
+  logger.info("creating brain engine with baseURL", baseURL);
 
   // Track request ID attempts
   const requestIdAttempts = new Map<string, number>();
@@ -76,7 +76,7 @@ export function createDyadEngine(
   const getHeaders = () => ({
     Authorization: `Bearer ${loadApiKey({
       apiKey: options.apiKey,
-      environmentVariableName: "DYAD_PRO_API_KEY",
+      environmentVariableName: "BRAIN_PRO_API_KEY",
       description: "Example API key",
     })}`,
     ...options.headers,
@@ -90,7 +90,7 @@ export function createDyadEngine(
   }
 
   const getCommonModelConfig = (): CommonModelConfig => ({
-    provider: `dyad-engine`,
+    provider: `brain-engine`,
     url: ({ path }) => {
       const url = new URL(`${baseURL}${path}`);
       if (options.queryParams) {
@@ -102,8 +102,8 @@ export function createDyadEngine(
     fetch: options.fetch,
   });
 
-  // Custom fetch implementation that adds dyad-specific options to the request
-  const createDyadFetch = ({
+  // Custom fetch implementation that adds brain-specific options to the request
+  const createBrainFetch = ({
     providerId,
   }: {
     providerId: string;
@@ -121,40 +121,40 @@ export function createDyadEngine(
           ...getExtraProviderOptions(providerId, options.settings),
         };
 
-        const dyadVersionedFiles = parsedBody.dyadVersionedFiles;
-        if ("dyadVersionedFiles" in parsedBody) {
-          delete parsedBody.dyadVersionedFiles;
+        const oneBrainVersionedFiles = parsedBody.oneBrainVersionedFiles;
+        if ("oneBrainVersionedFiles" in parsedBody) {
+          delete parsedBody.oneBrainVersionedFiles;
         }
-        const dyadFiles = parsedBody.dyadFiles;
-        if ("dyadFiles" in parsedBody) {
-          delete parsedBody.dyadFiles;
+        const brainFiles = parsedBody.brainFiles;
+        if ("brainFiles" in parsedBody) {
+          delete parsedBody.brainFiles;
         }
         // Read from body (OpenAICompatible models spread providerOptions into
         // the body) with a fallback to an internal header (OpenAIResponses
         // models don't forward providerOptions, so we pass it via header).
         const requestId =
-          parsedBody.dyadRequestId ??
+          parsedBody.brainRequestId ??
           (init.headers as Record<string, string> | undefined)?.[
-            DYAD_INTERNAL_REQUEST_ID_HEADER
+            BRAIN_INTERNAL_REQUEST_ID_HEADER
           ];
-        if ("dyadRequestId" in parsedBody) {
-          delete parsedBody.dyadRequestId;
+        if ("brainRequestId" in parsedBody) {
+          delete parsedBody.brainRequestId;
         }
-        const dyadAppId = parsedBody.dyadAppId;
-        if ("dyadAppId" in parsedBody) {
-          delete parsedBody.dyadAppId;
+        const brainAppId = parsedBody.brainAppId;
+        if ("brainAppId" in parsedBody) {
+          delete parsedBody.brainAppId;
         }
-        const dyadDisableFiles = parsedBody.dyadDisableFiles;
-        if ("dyadDisableFiles" in parsedBody) {
-          delete parsedBody.dyadDisableFiles;
+        const brainDisableFiles = parsedBody.brainDisableFiles;
+        if ("brainDisableFiles" in parsedBody) {
+          delete parsedBody.brainDisableFiles;
         }
-        const dyadMentionedApps = parsedBody.dyadMentionedApps;
-        if ("dyadMentionedApps" in parsedBody) {
-          delete parsedBody.dyadMentionedApps;
+        const brainMentionedApps = parsedBody.brainMentionedApps;
+        if ("brainMentionedApps" in parsedBody) {
+          delete parsedBody.brainMentionedApps;
         }
-        const dyadSmartContextMode = parsedBody.dyadSmartContextMode;
-        if ("dyadSmartContextMode" in parsedBody) {
-          delete parsedBody.dyadSmartContextMode;
+        const brainSmartContextMode = parsedBody.brainSmartContextMode;
+        if ("brainSmartContextMode" in parsedBody) {
+          delete parsedBody.brainSmartContextMode;
         }
 
         // Track and modify requestId with attempt number
@@ -166,31 +166,31 @@ export function createDyadEngine(
         }
 
         // Add files to the request if they exist
-        if (!dyadDisableFiles) {
-          parsedBody.dyad_options = {
-            files: dyadFiles,
-            versioned_files: dyadVersionedFiles,
-            enable_lazy_edits: options.dyadOptions.enableLazyEdits,
+        if (!brainDisableFiles) {
+          parsedBody.brain_options = {
+            files: brainFiles,
+            versioned_files: oneBrainVersionedFiles,
+            enable_lazy_edits: options.brainOptions.enableLazyEdits,
             enable_smart_files_context:
-              options.dyadOptions.enableSmartFilesContext,
-            smart_context_mode: dyadSmartContextMode,
-            enable_web_search: options.dyadOptions.enableWebSearch,
-            app_id: dyadAppId,
+              options.brainOptions.enableSmartFilesContext,
+            smart_context_mode: brainSmartContextMode,
+            enable_web_search: options.brainOptions.enableWebSearch,
+            app_id: brainAppId,
           };
-          if (dyadMentionedApps?.length) {
-            parsedBody.dyad_options.mentioned_apps = dyadMentionedApps;
+          if (brainMentionedApps?.length) {
+            parsedBody.brain_options.mentioned_apps = brainMentionedApps;
           }
         }
 
         // Return modified request with files included and requestId in headers
-        const { [DYAD_INTERNAL_REQUEST_ID_HEADER]: _, ...outgoingHeaders } =
+        const { [BRAIN_INTERNAL_REQUEST_ID_HEADER]: _, ...outgoingHeaders } =
           (init.headers as Record<string, string>) ?? {};
         const modifiedInit = {
           ...init,
           headers: {
             ...outgoingHeaders,
             ...(modifiedRequestId && {
-              "X-Dyad-Request-Id": modifiedRequestId,
+              "X-OneBrain-Request-Id": modifiedRequestId,
             }),
           },
           body: JSON.stringify(parsedBody),
@@ -212,7 +212,7 @@ export function createDyadEngine(
   ) => {
     const config = {
       ...getCommonModelConfig(),
-      fetch: createDyadFetch({ providerId: chatParams.providerId }),
+      fetch: createBrainFetch({ providerId: chatParams.providerId }),
     };
 
     return new OpenAICompatibleChatLanguageModel(modelId, config);
@@ -224,7 +224,7 @@ export function createDyadEngine(
   ) => {
     const config = {
       ...getCommonModelConfig(),
-      fetch: createDyadFetch({ providerId: chatParams.providerId }),
+      fetch: createBrainFetch({ providerId: chatParams.providerId }),
     };
 
     return new OpenAIResponsesLanguageModel(modelId, config);
@@ -239,7 +239,7 @@ export function createDyadEngine(
   return provider;
 }
 
-export async function transcribeWithDyadEngine(
+export async function transcribeWithBrainEngine(
   audioBuffer: Buffer,
   filename: string,
   requestId: string,
@@ -248,10 +248,10 @@ export async function transcribeWithDyadEngine(
   const baseURL = withoutTrailingSlash(options.baseURL);
   const apiKey = loadApiKey({
     apiKey: options.apiKey,
-    environmentVariableName: "DYAD_PRO_API_KEY",
-    description: "Dyad Pro API key",
+    environmentVariableName: "BRAIN_PRO_API_KEY",
+    description: "OneBrain Pro API key",
   });
-  logger.info("transcribing with dyad engine with baseURL", baseURL);
+  logger.info("transcribing with brain engine with baseURL", baseURL);
 
   const formData = new FormData();
   const mimeType = filename.endsWith(".webm")
@@ -272,7 +272,7 @@ export async function transcribeWithDyadEngine(
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
-      "X-Dyad-Request-Id": requestId,
+      "X-OneBrain-Request-Id": requestId,
       ...options.headers,
     },
     body: formData,
@@ -280,9 +280,9 @@ export async function transcribeWithDyadEngine(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new DyadError(
-      `Dyad Engine transcription failed: ${response.status} ${response.statusText} - ${errorText}`,
-      DyadErrorKind.External,
+    throw new BrainError(
+      `OneBrain Engine transcription failed: ${response.status} ${response.statusText} - ${errorText}`,
+      BrainErrorKind.External,
     );
   }
   const data = (await response.json()) as { text: string };

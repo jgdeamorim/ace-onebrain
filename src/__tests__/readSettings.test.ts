@@ -10,7 +10,7 @@ import {
 } from "@/main/settings";
 import { getUserDataPath } from "@/paths/paths";
 import { UserSettings } from "@/lib/schemas";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
 
 // Mock dependencies
 vi.mock("node:fs");
@@ -443,7 +443,7 @@ describe("readSettings", () => {
     it("should return default settings when file read fails", () => {
       mockFs.existsSync.mockReturnValue(true);
       mockFs.readFileSync.mockImplementation(() => {
-        throw new DyadError("File read error", DyadErrorKind.External);
+        throw new BrainError("File read error", BrainErrorKind.External);
       });
 
       const result = readSettings();
@@ -525,7 +525,7 @@ describe("readSettings", () => {
       mockFs.existsSync.mockReturnValue(true);
       mockFs.readFileSync.mockReturnValue(JSON.stringify(mockFileContent));
       mockSafeStorage.decryptString.mockImplementation(() => {
-        throw new DyadError("Decryption failed", DyadErrorKind.External);
+        throw new BrainError("Decryption failed", BrainErrorKind.External);
       });
 
       const result = readSettings();
@@ -582,6 +582,7 @@ describe("decrypt", () => {
   });
 
   it("should trim whitespace from electron-safe-storage secrets", () => {
+    mockSafeStorage.isEncryptionAvailable.mockReturnValue(true);
     mockSafeStorage.decryptString.mockReturnValue("  decrypted-key\n");
     const result = decrypt({
       value: Buffer.from("encrypted").toString("base64"),

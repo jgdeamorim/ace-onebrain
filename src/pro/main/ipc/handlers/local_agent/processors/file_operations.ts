@@ -11,7 +11,7 @@ import {
 import { deployAllSupabaseFunctions } from "../../../../../../supabase_admin/supabase_utils";
 import { readSettings } from "../../../../../../main/settings";
 import type { AgentContext } from "../tools/types";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("file_operations");
 
@@ -78,8 +78,8 @@ export async function commitAllChanges(
       path: ctx.appPath,
     });
     const message = chatSummary
-      ? `[dyad] ${chatSummary}`
-      : `[dyad] (${uncommittedFiles.length} files changed)`;
+      ? `[brain] ${chatSummary}`
+      : `[brain] (${uncommittedFiles.length} files changed)`;
     let commitHash: string | undefined;
 
     if (uncommittedFiles.length > 0) {
@@ -102,9 +102,9 @@ export async function commitAllChanges(
     };
   } catch (error) {
     logger.error(`Failed to commit changes: ${error}`);
-    throw new DyadError(
+    throw new BrainError(
       `Failed to commit changes: ${error}`,
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
 }

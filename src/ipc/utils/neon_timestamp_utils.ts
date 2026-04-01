@@ -1,13 +1,13 @@
 import { db } from "../../db";
 import { versions, apps } from "../../db/schema";
 import { eq, and } from "drizzle-orm";
-import { getDyadAppPath } from "../../paths/paths";
+import { getBrainAppPath } from "../../paths/paths";
 import { neon } from "@neondatabase/serverless";
 
 import log from "electron-log";
 import { getNeonClient } from "@/neon_admin/neon_management_client";
 import { getCurrentCommitHash } from "./git_utils";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("neon_timestamp_utils");
 
@@ -29,9 +29,9 @@ async function getLastUpdatedTimestampFromNeon({
     return current_timestamp;
   } catch (error) {
     logger.error("Error retrieving timestamp from Neon:", error);
-    throw new DyadError(
+    throw new BrainError(
       `Failed to retrieve timestamp from Neon: ${error}`,
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
 }
@@ -56,21 +56,21 @@ export async function storeDbTimestampAtCurrentVersion({
     });
 
     if (!app) {
-      throw new DyadError(
+      throw new BrainError(
         `App with ID ${appId} not found`,
-        DyadErrorKind.NotFound,
+        BrainErrorKind.NotFound,
       );
     }
 
     if (!app.neonProjectId || !app.neonDevelopmentBranchId) {
-      throw new DyadError(
+      throw new BrainError(
         `App with ID ${appId} has no Neon project or branch`,
-        DyadErrorKind.External,
+        BrainErrorKind.External,
       );
     }
 
     // 2. Get the current commit hash
-    const appPath = getDyadAppPath(app.path);
+    const appPath = getBrainAppPath(app.path);
     const currentCommitHash = await getCurrentCommitHash({ path: appPath });
 
     logger.info(`Current commit hash: ${currentCommitHash}`);

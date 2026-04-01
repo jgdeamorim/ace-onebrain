@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
 import { shouldFilterTelemetryException } from "@/ipc/utils/telemetry";
 
 describe("shouldFilterTelemetryException", () => {
@@ -37,32 +37,32 @@ describe("shouldFilterTelemetryException", () => {
     ).toBe(false);
   });
 
-  it("filters DyadError kinds that are non-actionable for telemetry", () => {
+  it("filters BrainError kinds that are non-actionable for telemetry", () => {
     expect(
       shouldFilterTelemetryException(
-        new DyadError("bad input", DyadErrorKind.Validation),
+        new BrainError("bad input", BrainErrorKind.Validation),
       ),
     ).toBe(true);
     expect(
       shouldFilterTelemetryException(
-        new DyadError("missing", DyadErrorKind.NotFound),
+        new BrainError("missing", BrainErrorKind.NotFound),
       ),
     ).toBe(true);
   });
 
-  it("does not filter DyadError Internal, External, or Unknown", () => {
+  it("does not filter BrainError Internal, External, or Unknown", () => {
     expect(
       shouldFilterTelemetryException(
-        new DyadError("bug", DyadErrorKind.Internal),
+        new BrainError("bug", BrainErrorKind.Internal),
       ),
     ).toBe(false);
     expect(
       shouldFilterTelemetryException(
-        new DyadError("upstream", DyadErrorKind.External),
+        new BrainError("upstream", BrainErrorKind.External),
       ),
     ).toBe(false);
     expect(
-      shouldFilterTelemetryException(new DyadError("?", DyadErrorKind.Unknown)),
+      shouldFilterTelemetryException(new BrainError("?", BrainErrorKind.Unknown)),
     ).toBe(false);
   });
 });

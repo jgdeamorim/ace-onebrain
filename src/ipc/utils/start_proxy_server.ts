@@ -4,7 +4,7 @@ import { Worker } from "worker_threads";
 import path from "path";
 import { findAvailablePort } from "./port_utils";
 import log from "electron-log";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("start_proxy_server");
 
@@ -18,9 +18,9 @@ export async function startProxy(
   } = {},
 ) {
   if (!/^https?:\/\//.test(targetOrigin))
-    throw new DyadError(
+    throw new BrainError(
       "startProxy: targetOrigin must be absolute http/https URL",
-      DyadErrorKind.Validation,
+      BrainErrorKind.Validation,
     );
   const port = await findAvailablePort(50_000, 60_000);
   logger.info("Found available port", port);

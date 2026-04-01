@@ -3,7 +3,7 @@ import { LM_STUDIO_BASE_URL } from "../utils/lm_studio_utils";
 import { createTypedHandler } from "./base";
 import { languageModelContracts } from "../types/language-model";
 import type { LocalModel } from "../types/language-model";
-import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 const logger = log.scope("lmstudio_handler");
 
@@ -25,9 +25,9 @@ export async function fetchLMStudioModels(): Promise<{ models: LocalModel[] }> {
     `${LM_STUDIO_BASE_URL}/api/v0/models`,
   );
   if (!modelsResponse.ok) {
-    throw new DyadError(
+    throw new BrainError(
       "Failed to fetch models from LM Studio",
-      DyadErrorKind.External,
+      BrainErrorKind.External,
     );
   }
   const modelsJson = await modelsResponse.json();
