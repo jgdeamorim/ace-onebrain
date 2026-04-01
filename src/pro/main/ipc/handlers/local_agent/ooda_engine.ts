@@ -26,6 +26,11 @@ import {
   type DiffScore,
 } from "./diff_score_engine";
 import { modelRouter, ORCHESTRATOR_FALLBACK_SYSTEM_NOTE } from "./model_router";
+import {
+  indexRecentCommits,
+  searchCommits,
+} from "./commit_indexer";
+import { posteriorEffective } from "./commit_scorer";
 import type { IpcMainInvokeEvent } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -50,6 +55,14 @@ const MAX_ORIENT_TOKENS = 500;
 
 /** Minimum budget headroom (USD) required before reserving a cycle. */
 const MIN_CYCLE_RESERVE_USD = 0.05;
+
+/**
+ * CommitContextBudget (M47 Sprint 6):
+ * Maximum characters injected from commit graph per Observe run.
+ * Prevents Context Window Pressure from commit payloads.
+ * Fixed at 800 chars × 1 commit for v1.
+ */
+const COMMIT_CONTEXT_MAX_CHARS = 800;
 
 /** File extensions captured during Observe. */
 const OBSERVED_EXTENSIONS = new Set([".ts", ".tsx", ".js"]);
@@ -107,9 +120,16 @@ export class OODAEngine {
    *
    * Strategy:
    *   1. Walk `.dyad/trajectories/` for up to MAX_TRAJECTORY_FILES recent files.
-   *   2. Walk `src/` for .ts/.tsx/.js files (up to MAX_OBSERVE_FILES, truncated).
+   *   2. Commit Graph search (Sprint 6, enableCommitGraph=true):
+   *      Index recent commits → Qdrant search by userPrompt → gate cosine >= 0.65
+   *      → rank by posteriorEffective → inject top-1 commit (CommitContextBudget 800 chars).
+   *   3. Walk `src/` for .ts/.tsx/.js files (up to MAX_OBSERVE_FILES, truncated).
    */
-  async observe(appPath: string): Promise<FileSnapshot[]> {
+  async observe(
+    appPath: string,
+    userPrompt?: string,
+    enableCommitGraph?: boolean,
+  ): Promise<FileSnapshot[]> {
     const snapshots: FileSnapshot[] = [];
 
     // 1. Recent trajectory files from .dyad/
@@ -139,7 +159,57 @@ export class OODAEngine {
       }
     }
 
-    // 2. Source files from src/
+    // 2. Commit Graph search (Sprint 6 — M47 approved with corrections)
+    //    Only runs when enableCommitGraph=true and userPrompt is provided.
+    //    CommitContextBudget: max 1 commit × COMMIT_CONTEXT_MAX_CHARS.
+    //    Two-stage retrieval: cosine gate (Qdrant) → posteriorEffective rank.
+    if (enableCommitGraph && userPrompt) {
+      try {
+        // Index new commits first (idempotent — skips already-indexed)
+        await indexRecentCommits(appPath);
+
+        const results = await searchCommits(userPrompt, 5);
+        const now = Date.now();
+
+        // Stage 2: rank by posteriorEffective, take top-1
+        const top = results
+          .map((r) => ({
+            ...r,
+            score: posteriorEffective(r.record.belief, now),
+          }))
+          .sort((a, b) => b.score - a.score)
+          .at(0);
+
+        if (top) {
+          const summary =
+            `intent: ${top.record.intent}\n` +
+            `logic: ${top.record.logicSummary}\n` +
+            `deps: ${top.record.dependencies.join(", ")}\n` +
+            `tags: ${top.record.tags.join(", ")}\n` +
+            `commit: ${top.record.commitId.slice(0, 8)} — ${top.record.message}`;
+
+          const truncated =
+            summary.length > COMMIT_CONTEXT_MAX_CHARS
+              ? summary.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "\n[truncated]"
+              : summary;
+
+          snapshots.push({
+            path: `[commit_graph:${top.record.commitId.slice(0, 8)}]`,
+            content: truncated,
+          });
+
+          logger.debug(
+            `observe: commit_graph injected ${top.record.commitId.slice(0, 8)} ` +
+              `(cosine=${top.cosine.toFixed(2)}, posterior=${top.score.toFixed(2)})`,
+          );
+        }
+      } catch (err) {
+        // Commit graph is best-effort — never blocks the observe pipeline
+        logger.warn("observe: commit_graph search failed (non-fatal):", err);
+      }
+    }
+
+    // 3. Source files from src/
     const srcDir = path.join(appPath, "src");
     if (!fs.existsSync(srcDir)) {
       return snapshots;
@@ -274,8 +344,16 @@ export class OODAEngine {
    *   7. Return OODACycleResult with TaskSpec.
    */
   async runOrientPhase(context: OODACycleContext): Promise<OODACycleResult> {
-    const { chatId, requestId, appPath, brain, trajectory, budgetGuard, abortSignal } =
-      context;
+    const {
+      chatId,
+      requestId,
+      appPath,
+      brain,
+      trajectory,
+      budgetGuard,
+      abortSignal,
+      userPrompt,
+    } = context;
 
     const cycleId = this.createCycleId(chatId, requestId);
 
@@ -316,7 +394,12 @@ export class OODAEngine {
       brain?.transitionTo("PLANNING");
 
       // ── Step 3: Observe ───────────────────────────────────────────────────
-      const snapshot = await this.observe(appPath);
+      const settings = await readSettings();
+      const snapshot = await this.observe(
+        appPath,
+        userPrompt,
+        settings.enableCommitGraph === true,
+      );
 
       // Abort guard (post-observe)
       if (abortSignal?.aborted) {

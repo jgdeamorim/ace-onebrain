@@ -357,6 +357,7 @@ const BaseUserSettingsFields = {
   enableSkills: z.boolean().optional(),
   enableKnowledgeItems: z.boolean().optional(),
   enableOODA: z.boolean().optional(),
+  enableCommitGraph: z.boolean().optional(),
   dailyBudgetUSD: z.number().optional(),
   oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),
