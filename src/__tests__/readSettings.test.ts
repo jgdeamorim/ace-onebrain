@@ -582,6 +582,7 @@ describe("decrypt", () => {
   });
 
   it("should trim whitespace from electron-safe-storage secrets", () => {
+    mockSafeStorage.isEncryptionAvailable.mockReturnValue(true);
     mockSafeStorage.decryptString.mockReturnValue("  decrypted-key\n");
     const result = decrypt({
       value: Buffer.from("encrypted").toString("base64"),

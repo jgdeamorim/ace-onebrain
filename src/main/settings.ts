@@ -11,16 +11,7 @@ import {
 } from "../lib/schemas";
 import { v4 as uuidv4 } from "uuid";
 import log from "electron-log";
-
-// safeStorage is only available in Electron — fallback to plaintext in daemon/server mode
-function getSafeStorage(): typeof import("electron")["safeStorage"] | null {
-  try {
-    if (process.versions.electron) {
-      return require("electron").safeStorage;
-    }
-  } catch {}
-  return null;
-}
+import { safeStorage } from "electron";
 import { DEFAULT_TEMPLATE_ID } from "@/shared/templates";
 import { DEFAULT_THEME_ID } from "@/shared/themes";
 import { IS_TEST_BUILD } from "@/ipc/utils/test_utils";
@@ -266,10 +257,9 @@ export function writeSettings(settings: Partial<UserSettings>): void {
 
 export function encrypt(data: string): Secret {
   const trimmed = data.trim();
-  const ss = getSafeStorage();
-  if (ss && ss.isEncryptionAvailable() && !IS_TEST_BUILD) {
+  if (safeStorage.isEncryptionAvailable() && !IS_TEST_BUILD) {
     return {
-      value: ss.encryptString(trimmed).toString("base64"),
+      value: safeStorage.encryptString(trimmed).toString("base64"),
       encryptionType: "electron-safe-storage",
     };
   }
@@ -281,11 +271,10 @@ export function encrypt(data: string): Secret {
 
 export function decrypt(data: Secret): string {
   if (data.encryptionType === "electron-safe-storage") {
-    const ss = getSafeStorage();
-    if (ss) {
-      return ss.decryptString(Buffer.from(data.value, "base64")).trim();
+    if (safeStorage.isEncryptionAvailable()) {
+      return safeStorage.decryptString(Buffer.from(data.value, "base64")).trim();
     }
-    // Running outside Electron — cannot decrypt Electron-encrypted secret
+    // Running outside Electron or in daemon mode (stub returns isEncryptionAvailable=false)
     throw new Error(
       "Cannot decrypt electron-safe-storage secret in daemon mode. Re-save API keys via the app or use ONEBRAIN_OPENAI_KEY / ONEBRAIN_ANTHROPIC_KEY env vars.",
     );
