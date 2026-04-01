@@ -1,0 +1,84 @@
+# Qdrant Collection Schemas — OneBrain
+# Inicializado por scripts/init-qdrant.ts no primeiro startup.
+# Endpoint: http://localhost:6333
+
+collections:
+
+  knowledge_items:
+    description: "Knowledge Items cross-session com KI Priority Absolute Rule"
+    vectors:
+      size: 1536
+      distance: Cosine
+    embedding_model: "text-embedding-3-small"  # OpenAI
+    payload_schema:
+      workspace_id:  { type: keyword, index: true }
+      authority:     { type: keyword, index: true }   # workspace | user | session | system
+      tags:          { type: keyword[], index: true }
+      title:         { type: text }
+      preview:       { type: text }                   # primeiros 200 chars do content
+      created_at:    { type: integer, index: false }
+      updated_at:    { type: integer, index: false }
+      usage_count:   { type: integer, index: false }
+      content_path:  { type: keyword, index: false }  # path relativo em .dyad/knowledge/
+    query_filters_required:
+      - workspace_id   # toda query DEVE filtrar por workspace
+    example_filter:
+      must:
+        - key: workspace_id
+          match: { value: "app-42" }
+        - key: authority
+          match: { any: ["workspace", "user"] }
+
+  skills_manifest:
+    description: "Manifest de skills disponíveis para semantic intent matching"
+    vectors:
+      size: 1536
+      distance: Cosine
+    embedding_model: "text-embedding-3-small"
+    payload_schema:
+      workspace_id:  { type: keyword, index: true }
+      name:          { type: keyword, index: true }
+      type:          { type: keyword, index: true }    # static | contextual | manual
+      priority:      { type: integer, index: false }
+      triggers:      { type: keyword[], index: true }  # extensões e paths que ativam a skill
+      skill_path:    { type: keyword, index: false }   # path absoluto do SKILL.md
+      updated_at:    { type: integer, index: false }
+    query_filters_required:
+      - workspace_id
+    notes: >
+      Reindexado quando .agents/skills/ é modificado (watcher de filesystem).
+      Skills type=manual NÃO são indexadas (não aparecem no manifest do agente).
+
+  generation_history:
+    description: "Histórico de gerações para finding semântico e quality tracking"
+    vectors:
+      size: 1536
+      distance: Cosine
+    embedding_model: "text-embedding-3-small"
+    payload_schema:
+      workspace_id:    { type: keyword, index: true }
+      cycle_id:        { type: keyword, index: true }
+      spec_ref:        { type: keyword, index: true }   # ADR que gerou o ciclo
+      model:           { type: keyword, index: true }   # gpt-4o | claude-sonnet-4-6
+      diff_score:      { type: float, index: true }
+      diff_breakdown:
+        semantic:      { type: float }
+        structural:    { type: float }
+        tests:         { type: float }
+        doc_sync:      { type: float }
+      status:          { type: keyword, index: true }   # success | failed | retried
+      retries:         { type: integer, index: false }
+      cost_usd:        { type: float, index: false }
+      timestamp:       { type: integer, index: true }
+      feature_name:    { type: keyword, index: true }
+    query_filters_required: []   # global — sem filtro por workspace (métricas globais)
+    notes: >
+      Usado pelo OODA Orient para encontrar gerações similares anteriores.
+      GPT-4o usa como few-shot examples de gerações com alto diff_score.
+      Não armazena código-fonte — apenas embeddings + metadata.
+
+# ─── Configuração de inicialização ────────────────────────────────────────────
+init_script: scripts/init-qdrant.ts
+init_on_startup: true
+recreate_if_exists: false   # nunca recriar — apenas criar se não existir
+qdrant_url: "http://localhost:6333"
