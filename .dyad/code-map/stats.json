@@ -1,0 +1,176 @@
+{
+  "headSha": "0a7b84ac1db125bf9fab8ee432ec51854df32b31",
+  "timestamp": "2026-04-01T13:46:15.726Z",
+  "files": 681,
+  "errors": 0,
+  "totalEntities": 2573,
+  "byType": {
+    "functions": 1896,
+    "classes": 21,
+    "interfaces": 373,
+    "types": 282,
+    "enums": 1
+  },
+  "exported": 1231,
+  "highComplexityFunctions": 0,
+  "topHighComplexity": [],
+  "topDependencies": [
+    {
+      "dep": "react",
+      "count": 1157
+    },
+    {
+      "dep": "lucide-react",
+      "count": 916
+    },
+    {
+      "dep": "@/ipc/types",
+      "count": 880
+    },
+    {
+      "dep": "electron-log",
+      "count": 722
+    },
+    {
+      "dep": "@/components/ui/button",
+      "count": 505
+    },
+    {
+      "dep": "jotai",
+      "count": 474
+    },
+    {
+      "dep": "node:fs",
+      "count": 436
+    },
+    {
+      "dep": "@/lib/schemas",
+      "count": 433
+    },
+    {
+      "dep": "@/errors/dyad_error",
+      "count": 429
+    },
+    {
+      "dep": "@/lib/toast",
+      "count": 412
+    },
+    {
+      "dep": "node:path",
+      "count": 390
+    },
+    {
+      "dep": "@/lib/utils",
+      "count": 337
+    },
+    {
+      "dep": "zod",
+      "count": 322
+    },
+    {
+      "dep": "@/hooks/useSettings",
+      "count": 299
+    },
+    {
+      "dep": "react-i18next",
+      "count": 274
+    },
+    {
+      "dep": "@tanstack/react-query",
+      "count": 255
+    },
+    {
+      "dep": "../../db/schema",
+      "count": 253
+    },
+    {
+      "dep": "@/atoms/chatAtoms",
+      "count": 249
+    },
+    {
+      "dep": "drizzle-orm",
+      "count": 246
+    },
+    {
+      "dep": "electron",
+      "count": 244
+    }
+  ],
+  "topFilesByEntities": [
+    {
+      "file": "src/lib/schemas.ts",
+      "entities": 60,
+      "lines": 634
+    },
+    {
+      "file": "src/ipc/utils/git_utils.ts",
+      "entities": 48,
+      "lines": 1538
+    },
+    {
+      "file": "src/supabase_admin/supabase_management_client.ts",
+      "entities": 39,
+      "lines": 1128
+    },
+    {
+      "file": "src/pro/main/ipc/handlers/local_agent/local_agent_handler.ts",
+      "entities": 31,
+      "lines": 1947
+    },
+    {
+      "file": "src/components/ui/sidebar.tsx",
+      "entities": 27,
+      "lines": 704
+    },
+    {
+      "file": "src/ipc/contracts/core.ts",
+      "entities": 27,
+      "lines": 429
+    },
+    {
+      "file": "src/components/chat/ChatInput.tsx",
+      "entities": 26,
+      "lines": 1574
+    },
+    {
+      "file": "src/ipc/handlers/github_handlers.ts",
+      "entities": 26,
+      "lines": 1467
+    },
+    {
+      "file": "src/pro/main/ipc/handlers/local_agent/code_entity_indexer.ts",
+      "entities": 25,
+      "lines": 715
+    },
+    {
+      "file": "src/components/preview_panel/SecurityPanel.tsx",
+      "entities": 24,
+      "lines": 1010
+    },
+    {
+      "file": "src/pro/main/ipc/handlers/local_agent/commit_indexer.ts",
+      "entities": 23,
+      "lines": 591
+    },
+    {
+      "file": "src/components/HelpDialog.tsx",
+      "entities": 21,
+      "lines": 703
+    },
+    {
+      "file": "src/ipc/git_types.ts",
+      "entities": 20,
+      "lines": 95
+    },
+    {
+      "file": "src/pro/main/ipc/handlers/local_agent/tool_definitions.ts",
+      "entities": 20,
+      "lines": 502
+    },
+    {
+      "file": "src/ipc/handlers/chat_stream_handlers.ts",
+      "entities": 19,
+      "lines": 2010
+    }
+  ]
+}
