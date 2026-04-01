@@ -877,6 +877,25 @@ export async function handleLocalAgentStream(
               return result;
             },
             onStepFinish: async (step) => {
+              // Inject a synthetic reflection when planning_questionnaire receives invalid input.
+              // This is a non-persisted user message so the AI can self-correct on the next step.
+              const stepAny = step as any;
+              if (Array.isArray(stepAny.content)) {
+                for (const part of stepAny.content) {
+                  if (
+                    part.type === "tool-error" &&
+                    part.toolName === "planning_questionnaire"
+                  ) {
+                    pendingUserMessages.push([
+                      {
+                        type: "text",
+                        text: `planning_questionnaire tool call had a format error: ${part.error ?? "invalid input"}`,
+                      },
+                    ]);
+                  }
+                }
+              }
+
               if (
                 settings.enableContextCompaction === false ||
                 compactedMidTurn ||

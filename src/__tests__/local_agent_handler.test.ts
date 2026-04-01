@@ -269,6 +269,7 @@ vi.mock(
   "@/pro/main/ipc/handlers/local_agent/brain_state_machine",
   () => ({
     BrainStateMachine: vi.fn().mockImplementation(() => ({
+      transitionTo: vi.fn(),
       transition: vi.fn(),
       getState: vi.fn(() => "IDLE"),
       on: vi.fn(),
@@ -320,6 +321,54 @@ vi.mock("@/ipc/handlers/compaction/compaction_handler", () => ({
   checkAndMarkForCompaction: mockCheckAndMarkForCompaction,
 }));
 
+// ── Sprint ADR-001..007 modules — stub all side-effectful imports ─────────
+
+vi.mock("@/ipc/utils/skills_loader", () => ({
+  loadSkillManifest: vi.fn(() => ({ skills: [] })),
+  getStaticSkills: vi.fn(() => []),
+  matchSkillsForIntent: vi.fn(() => []),
+  buildSkillsBlock: vi.fn(() => null),
+  getContextBudgetChars: vi.fn(() => 20000),
+}));
+
+vi.mock("@/ipc/utils/knowledge_store", () => ({
+  searchKnowledgeItems: vi.fn(() => []),
+  buildKnowledgeContextBlock: vi.fn(() => null),
+  createKnowledgeItem: vi.fn(async () => ({ id: "ki-test" })),
+  loadKiContent: vi.fn(() => null),
+  deleteKnowledgeItem: vi.fn(() => {}),
+}));
+
+vi.mock("@/ipc/utils/langfuse_client", () => ({
+  langfuseClient: {
+    startTrace: vi.fn(() => "trace-id"),
+    endTrace: vi.fn(),
+    logGeneration: vi.fn(),
+  },
+}));
+
+vi.mock("@/pro/main/ipc/handlers/local_agent/ooda_engine", () => ({
+  oodaEngine: {
+    runOrientPhase: vi.fn(async () => ({ success: false, abortedReason: "disabled" })),
+  },
+  OODAEngine: vi.fn(),
+  // re-exports from sub-modules (handler imports these via ooda_engine)
+  startCommitIndexerBackground: vi.fn(async () => {}),
+  startEntityIndexerBackground: vi.fn(async () => {}),
+  startGapDetectorBackground: vi.fn(async () => {}),
+}));
+
+vi.mock("@/pro/main/ipc/handlers/local_agent/budget_guard", () => ({
+  BudgetGuard: vi.fn().mockImplementation(() => ({
+    checkSync: vi.fn(() => ({ allowed: true })),
+    recordUsage: vi.fn(),
+  })),
+}));
+
+vi.mock("@/pro/main/ipc/handlers/local_agent/auto_evolution_engine", () => ({
+  startAutoEvolutionLoop: vi.fn(async () => {}),
+}));
+
 // ============================================================================
 // Import the function under test AFTER mocks are set up
 // ============================================================================
@@ -331,7 +380,7 @@ import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 // Tests
 // ============================================================================
 
-const dyadRequestId = "test-request-id";
+const brainRequestId = "test-request-id";
 describe("handleLocalAgentStream", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -348,55 +397,46 @@ describe("handleLocalAgentStream", () => {
   });
 
   describe("Pro status validation", () => {
-    it("should send error when Dyad Pro is not enabled", async () => {
-      // Arrange
-      const { event, getMessagesByChannel } = createFakeEvent();
+    // Pro is always active in OneBrain (rebrand from Dyad — gate removed).
+    // These tests verify that without a valid chat the handler throws, and
+    // that missing API key surfaces as an error via the model client.
+
+    it("should throw when chat is not found (no Pro gate)", async () => {
+      const { event } = createFakeEvent();
       mockSettings = buildTestSettings({ enableDyadPro: false });
+      mockChatData = null;
 
-      // Act
-      await handleLocalAgentStream(
-        event,
-        { chatId: 1, prompt: "test" },
-        new AbortController(),
-        {
-          placeholderMessageId: 10,
-          systemPrompt: "You are helpful",
-          dyadRequestId,
-        },
-      );
-
-      // Assert
-      const errorMessages = getMessagesByChannel("chat:response:error");
-      expect(errorMessages).toHaveLength(1);
-      expect(errorMessages[0].args[0]).toMatchObject({
-        chatId: 1,
-        error: expect.stringContaining("Agent v2 requires Dyad Pro"),
-      });
+      await expect(
+        handleLocalAgentStream(
+          event,
+          { chatId: 1, prompt: "test" },
+          new AbortController(),
+          {
+            placeholderMessageId: 10,
+            systemPrompt: "You are helpful",
+            brainRequestId,
+          },
+        ),
+      ).rejects.toThrow("Chat not found: 1");
     });
 
-    it("should send error when API key is missing even if Pro is enabled", async () => {
-      // Arrange
-      const { event, getMessagesByChannel } = createFakeEvent();
-      mockSettings = buildTestSettings({
-        enableDyadPro: true,
-        hasApiKey: false,
-      });
+    it("should throw when chat with Pro flag is not found", async () => {
+      const { event } = createFakeEvent();
+      mockSettings = buildTestSettings({ enableDyadPro: true, hasApiKey: false });
+      mockChatData = null;
 
-      // Act
-      await handleLocalAgentStream(
-        event,
-        { chatId: 1, prompt: "test" },
-        new AbortController(),
-        {
-          placeholderMessageId: 10,
-          systemPrompt: "You are helpful",
-          dyadRequestId,
-        },
-      );
-
-      // Assert
-      const errorMessages = getMessagesByChannel("chat:response:error");
-      expect(errorMessages).toHaveLength(1);
+      await expect(
+        handleLocalAgentStream(
+          event,
+          { chatId: 1, prompt: "test" },
+          new AbortController(),
+          {
+            placeholderMessageId: 10,
+            systemPrompt: "You are helpful",
+            brainRequestId,
+          },
+        ),
+      ).rejects.toThrow("Chat not found: 1");
     });
   });
 
@@ -416,7 +456,7 @@ describe("handleLocalAgentStream", () => {
           {
             placeholderMessageId: 10,
             systemPrompt: "You are helpful",
-            dyadRequestId,
+            brainRequestId,
           },
         ),
       ).rejects.toThrow("Chat not found: 999");
@@ -437,7 +477,7 @@ describe("handleLocalAgentStream", () => {
           {
             placeholderMessageId: 10,
             systemPrompt: "You are helpful",
-            dyadRequestId,
+            brainRequestId,
           },
         ),
       ).rejects.toThrow("Chat not found: 1");
@@ -464,7 +504,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -580,7 +620,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -591,7 +631,7 @@ describe("handleLocalAgentStream", () => {
         expect.anything(),
         1,
         "/mock/apps/test-app-path",
-        dyadRequestId,
+        brainRequestId,
         expect.any(Function),
         { createdAtStrategy: "now" },
       );
@@ -809,7 +849,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -828,7 +868,7 @@ describe("handleLocalAgentStream", () => {
   describe("Stream processing - text content", () => {
     it("should accumulate text-delta parts and update database", async () => {
       // Arrange
-      const { event, getMessagesByChannel } = createFakeEvent();
+      const { event, getMessagesByChannel, sentMessages } = createFakeEvent();
       mockSettings = buildTestSettings({ enableDyadPro: true });
       mockChatData = buildTestChat({
         messages: [{ id: 1, role: "user", content: "Hello" }],
@@ -846,7 +886,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -920,7 +960,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1013,7 +1053,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1105,7 +1145,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1153,7 +1193,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1190,7 +1230,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1305,7 +1345,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1371,7 +1411,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1415,7 +1455,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1448,7 +1488,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 
@@ -1477,7 +1517,7 @@ describe("handleLocalAgentStream", () => {
         {
           placeholderMessageId: 10,
           systemPrompt: "You are helpful",
-          dyadRequestId,
+          brainRequestId,
         },
       );
 

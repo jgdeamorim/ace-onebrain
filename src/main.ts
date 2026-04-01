@@ -442,6 +442,13 @@ const createApplicationMenu = () => {
   Menu.setApplicationMenu(appMenu);
 };
 
+// Disable GPU acceleration when Vulkan/GPU is unavailable (e.g. headless / no discrete GPU).
+// Prevents crash: "GPU process exited unexpectedly: exit_code=11"
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("disable-gpu");
+  app.commandLine.appendSwitch("disable-software-rasterizer");
+}
+
 // Register brain-media:// protocol for serving persistent media attachments.
 // Must be called before app.whenReady().
 protocol.registerSchemesAsPrivileged([
