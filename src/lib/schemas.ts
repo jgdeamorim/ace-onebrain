@@ -360,6 +360,7 @@ const BaseUserSettingsFields = {
   enableCommitGraph: z.boolean().optional(),
   enableCodeEntityIndexer: z.boolean().optional(),
   enableGapDetector: z.boolean().optional(),
+  enableM47Review: z.boolean().optional(),
   dailyBudgetUSD: z.number().optional(),
   oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),

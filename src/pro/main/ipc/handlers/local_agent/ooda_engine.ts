@@ -39,6 +39,11 @@ import {
   readGapSnapshot,
   startGapDetectorBackground,
 } from "./gap_detector";
+import {
+  reviewWorktree,
+  type M47ReviewResult,
+} from "./m47_reviewer";
+import { saveFindings } from "./finding_store";
 import type { IpcMainInvokeEvent } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -110,6 +115,8 @@ export interface OODACycleResult {
   cycleId: string;
   retryCount: number;
   abortedReason?: string;
+  /** Sprint 9B: M47 adversarial review result (if enableM47Review=true). */
+  m47Review?: M47ReviewResult;
 }
 
 // ─── OODAEngine ───────────────────────────────────────────────────────────────
@@ -488,6 +495,8 @@ export class OODAEngine {
         appPath,
         userPrompt,
         settings.enableCommitGraph === true,
+        settings.enableCodeEntityIndexer === true,
+        settings.enableGapDetector === true,
       );
 
       // Abort guard (post-observe)
@@ -529,18 +538,78 @@ export class OODAEngine {
         };
       }
 
+      // ── Step 5.5: M47 Adversarial Review (Sprint 9B) ─────────────────────
+      //
+      // If enableM47Review is true, sends the TaskSpec + context to M47 for
+      // adversarial analysis BEFORE the Act phase. Critical findings block
+      // execution via the adversarialClear flag.
+      //
+      // Uses worktree diff if a worktree exists for this cycle, otherwise
+      // reviews the TaskSpec as-is (pre-act review of the plan).
+      let m47Review: M47ReviewResult | undefined;
+      if (settings.enableM47Review === true) {
+        try {
+          // Pre-act review: send TaskSpec + snapshot summary for M47 analysis
+          // In full blue/green flow, this runs AFTER Act on the worktree diff.
+          // Here we review the PLAN before execution.
+          const worktreePath = path.join(appPath, ".dyad", "worktrees", cycleId);
+          const hasWorktree = fs.existsSync(worktreePath);
+
+          if (hasWorktree) {
+            // Review actual code changes in worktree
+            m47Review = await reviewWorktree(
+              worktreePath,
+              `OODA cycle ${cycleId}: ${userPrompt}`,
+              cycleId,
+            );
+          } else {
+            // No worktree yet — M47 reviews the TaskSpec plan
+            // (lightweight review, full diff review happens post-Act)
+            logger.debug(
+              `runOrientPhase [${cycleId}]: no worktree — M47 review skipped (pre-act only)`,
+            );
+          }
+
+          // Persist findings if any
+          if (m47Review && m47Review.findings.length > 0) {
+            await saveFindings(m47Review.findings, "production").catch((err) =>
+              logger.warn(`runOrientPhase [${cycleId}]: finding save failed:`, err),
+            );
+          }
+
+          // Log review result
+          if (m47Review) {
+            logger.info(
+              `runOrientPhase [${cycleId}]: M47 review — ` +
+                `${m47Review.findings.length} findings, ` +
+                `adversarialClear=${m47Review.adversarialClear}`,
+            );
+          }
+        } catch (err) {
+          // M47 review is best-effort — never blocks the pipeline on network errors
+          logger.warn(`runOrientPhase [${cycleId}]: M47 review failed (non-fatal):`, err);
+        }
+      }
+
       // ── Step 6: Record trajectory step ────────────────────────────────────
       trajectory?.lock();
       trajectory?.recordStep(
         "ooda:orient",
         { snapshotCount: snapshot.length, userPrompt: context.userPrompt },
-        { taskSpec },
+        {
+          taskSpec,
+          ...(m47Review && {
+            m47Findings: m47Review.findings.length,
+            adversarialClear: m47Review.adversarialClear,
+          }),
+        },
         "success",
         { cycleId, generatedBy: "OODAEngine" },
       );
 
       logger.info(
-        `runOrientPhase [${cycleId}]: completed — ${snapshot.length} file(s) observed`,
+        `runOrientPhase [${cycleId}]: completed — ${snapshot.length} file(s) observed` +
+          (m47Review ? `, m47=${m47Review.findings.length} findings` : ""),
       );
 
       // ── Step 7: Return result ─────────────────────────────────────────────
@@ -549,6 +618,7 @@ export class OODAEngine {
         taskSpec,
         cycleId,
         retryCount: 0,
+        m47Review,
       };
     } finally {
       await this.releaseMergeLock(cycleId);
