@@ -656,10 +656,10 @@ export async function handleLocalAgentStream(
       ];
     }
 
-    // Brain: transition to PLANNING at loop entry (ADR-001)
-    brain?.transitionTo("PLANNING");
-
     while (!abortController.signal.aborted) {
+      // Brain: re-enter PLANNING at each pass (M47: agent must re-evaluate, not execute blindly)
+      brain?.transitionTo("PLANNING");
+
       // Reset mid-turn compaction state at the start of each pass.
       // These flags track compaction within a single pass and must not persist
       // across passes (e.g., todo follow-up passes).
@@ -863,15 +863,17 @@ export async function handleLocalAgentStream(
               }
 
               // Brain State Machine: record step completion (ADR-001)
+              // M47 fix: recordStep BEFORE CASCADE_STEP_COMPLETED — data must be persisted
+              // before UI signals success. EXECUTION signals the start of the next tool.
               if (brain && trajectory) {
                 const toolName = step.toolCalls[0]?.toolName ?? "response";
-                brain.transitionTo("CASCADE_STEP_COMPLETED", { toolName });
                 trajectory.recordStep(
                   toolName,
                   step.toolCalls[0]?.input ?? null,
                   step.toolResults?.[0]?.output ?? null,
                   "success",
                 );
+                brain.transitionTo("CASCADE_STEP_COMPLETED", { toolName });
                 brain.transitionTo("EXECUTION", { toolName });
               }
             },
