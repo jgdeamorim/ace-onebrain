@@ -45,7 +45,11 @@
     "e2e:p3": "PLAYWRIGHT_RETRIES=1 PLAYWRIGHT_PARALLELISM=3 playwright test",
     "e2e:shard": "playwright test --shard",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "daemon:build": "node_modules/.bin/esbuild src/daemon.ts --bundle --platform=node --target=node24 --outfile=dist/daemon.js --alias:@=./src --external:better-sqlite3 --external:electron --external:dugite --external:electron-log --external:isomorphic-git --log-level=info",
+    "daemon:start": "node dist/daemon.js",
+    "daemon:dev": "node_modules/.bin/tsx src/daemon.ts",
+    "daemon:docker": "docker compose -f docker-compose.light.yml --profile daemon up --build onebrain-daemon"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.46",

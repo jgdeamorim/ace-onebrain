@@ -1,0 +1,46 @@
+FROM node:24-bookworm-slim
+
+# System deps for better-sqlite3 native build + git (for dugite fallback)
+RUN apt-get update && apt-get install -y \
+    python3 \
+    make \
+    g++ \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install dependencies first (layer cache)
+COPY package.json package-lock.json* ./
+RUN npm install --ignore-scripts && \
+    npm rebuild better-sqlite3
+
+# Copy source
+COPY src/ ./src/
+COPY tsconfig.json tsconfig.node.json ./
+
+# Bundle daemon with esbuild
+# - @/ alias resolved to ./src/
+# - native/Electron modules kept external (loaded at runtime from node_modules)
+RUN ./node_modules/.bin/esbuild src/daemon.ts \
+    --bundle \
+    --platform=node \
+    --target=node24 \
+    --outfile=dist/daemon.js \
+    --alias:@=./src \
+    --external:better-sqlite3 \
+    --external:electron \
+    --external:dugite \
+    --external:electron-log \
+    --external:isomorphic-git \
+    --log-level=info
+
+# Data dir (settings.json + sqlite.db live here)
+VOLUME ["/data"]
+
+ENV NODE_ENV=production
+ENV ONEBRAIN_DATA_DIR=/data
+
+EXPOSE 9090
+
+CMD ["node", "dist/daemon.js"]

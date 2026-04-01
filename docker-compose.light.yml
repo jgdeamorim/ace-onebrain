@@ -17,6 +17,39 @@ version: "3.9"
 
 services:
 
+  # ─── DAEMON (background engines sem Electron) ────────────────────────────────
+
+  onebrain-daemon:
+    build:
+      context: .
+      dockerfile: Dockerfile.daemon
+    image: onebrain-daemon:local
+    container_name: onebrain-daemon
+    restart: unless-stopped
+    network_mode: host          # acessa qdrant:6333, redis:6380, claude-bridge:3099 via localhost
+    volumes:
+      - onebrain-daemon-data:/data
+      # monta o repo alvo como read-write (OODA engines precisam fazer git ops)
+      - ${ONEBRAIN_APP_PATH:-/mnt/dados2/CODE-OSS/ACE-BRAIN PANEL/OneBrain}:/workspace
+    environment:
+      ONEBRAIN_DATA_DIR: /data
+      ONEBRAIN_APP_PATH: /workspace
+      ONEBRAIN_HEALTH_PORT: "9091"
+      ONEBRAIN_AUTO_EVOLUTION: "${ONEBRAIN_AUTO_EVOLUTION:-false}"
+      ONEBRAIN_OPENAI_KEY: "${ONEBRAIN_OPENAI_KEY:-}"
+      ONEBRAIN_ANTHROPIC_KEY: "${ONEBRAIN_ANTHROPIC_KEY:-}"
+      NODE_ENV: production
+    mem_limit: 512m
+    cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    profiles:
+      - daemon    # opt-in: docker compose --profile daemon up -d
+
   # ─── MEMÓRIA ─────────────────────────────────────────────────────────────────
 
   onebrain-qdrant:
@@ -135,6 +168,8 @@ services:
       - onebrain-prometheus
 
 volumes:
+  onebrain-daemon-data:
+    name: onebrain-daemon-data
   onebrain-qdrant-data:
     name: onebrain-qdrant-data
   onebrain-redis-data:
