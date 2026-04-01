@@ -284,25 +284,40 @@ export class OODAEngine {
       try {
         const gapSnapshot = await readGapSnapshot(appPath);
         if (gapSnapshot && gapSnapshot.gaps.length > 0) {
-          const topGaps = gapSnapshot.gaps.slice(0, 3);
-          const gapSummary = topGaps
-            .map(
-              (g) =>
-                `[${g.type}] ${g.entity ?? g.file}: ${g.description} (conf=${g.confidence.toFixed(2)})`,
-            )
-            .join("\n");
+          // M47 task #31: filter to engine-only gaps before injecting into orchestrator prompt.
+          // UI/test gaps pollute the OODA decision space — orchestrator should only act on
+          // engine reliability issues (missing retry, missing tests, high complexity in engine).
+          const engineGaps = gapSnapshot.gaps.filter((g) => g.domain === "engine" || !g.domain);
+          const topGaps = engineGaps.slice(0, 3);
 
-          snapshots.push({
-            path: `[gap_snapshot:${gapSnapshot.stats.total} gaps]`,
-            content:
-              gapSummary.length > COMMIT_CONTEXT_MAX_CHARS
-                ? gapSummary.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "\n[truncated]"
-                : gapSummary,
-          });
+          if (topGaps.length === 0) {
+            logger.debug("observe: no engine gaps to inject (all gaps are UI/test/shared)");
+          } else {
+            const byDomain = gapSnapshot.stats.byDomain;
+            const domainNote = byDomain
+              ? ` [engine=${byDomain.engine}, ui=${byDomain.ui}, shared=${byDomain.shared}]`
+              : "";
 
-          logger.debug(
-            `observe: ${topGaps.length} gaps injected (${gapSnapshot.stats.critical} critical)`,
-          );
+            const gapSummary = topGaps
+              .map(
+                (g) =>
+                  `[${g.type}] ${g.entity ?? g.file}: ${g.description} (conf=${g.confidence.toFixed(2)})`,
+              )
+              .join("\n");
+
+            snapshots.push({
+              path: `[gap_snapshot:${gapSnapshot.stats.total} gaps${domainNote}]`,
+              content:
+                gapSummary.length > COMMIT_CONTEXT_MAX_CHARS
+                  ? gapSummary.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "\n[truncated]"
+                  : gapSummary,
+            });
+
+            logger.debug(
+              `observe: ${topGaps.length} engine gaps injected ` +
+                `(${gapSnapshot.stats.critical} critical total${domainNote})`,
+            );
+          }
         }
       } catch (err) {
         logger.warn("observe: gap snapshot read failed (non-fatal):", err);

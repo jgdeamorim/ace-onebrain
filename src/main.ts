@@ -33,6 +33,7 @@ import {
   stopAppGarbageCollection,
 } from "./ipc/utils/process_manager";
 import { cleanupOldAiMessagesJson } from "./pro/main/ipc/handlers/local_agent/ai_messages_cleanup";
+import { startOAuthHealthCheck } from "./pro/main/ipc/handlers/local_agent/oauth_session_checker";
 import { cleanupOldMediaFiles } from "./ipc/utils/media_cleanup";
 import fs from "fs";
 import { gitAddSafeDirectory } from "./ipc/utils/git_utils";
@@ -103,6 +104,11 @@ export async function onReady() {
 
   // Cleanup old media files to reclaim disk space
   cleanupOldMediaFiles();
+
+  // Start OAuth session health check (task #25).
+  // Pings the Claude CLI bridge at 172.18.0.1:3099 every 5 min.
+  // If bridge goes down, ModelRouter falls back to gpt-4.1-mini (not paid Sonnet).
+  startOAuthHealthCheck();
 
   const settings = readSettings();
 

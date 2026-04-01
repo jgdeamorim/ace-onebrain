@@ -17,7 +17,7 @@ import log from "electron-log";
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import type { CodeEntity } from "./code_entity_indexer";
+import { type CodeEntity, classifyEntityDomain, type EntityDomain } from "./code_entity_indexer";
 
 const logger = log.scope("gap_detector");
 
@@ -88,6 +88,12 @@ export interface Gap {
   headSha: string;
   /** ISO timestamp. */
   detectedAt: string;
+  /**
+   * Architectural domain (M47 task #31).
+   * OODA observe() filters to domain="engine" — prevents UI metric pollution
+   * from contaminating engine gap analysis injected into the orchestrator prompt.
+   */
+  domain: EntityDomain;
 }
 
 export interface GapSnapshot {
@@ -99,6 +105,13 @@ export interface GapSnapshot {
     critical: number;
     high: number;
     medium: number;
+    /** Breakdown by architectural domain (M47 task #31). */
+    byDomain: {
+      engine: number;
+      ui: number;
+      test: number;
+      shared: number;
+    };
   };
 }
 
@@ -286,8 +299,13 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
   const IO_IMPORTS = ["redis", "ioredis", "node-fetch", "axios", "http", "https", "net"];
 
   for (const entity of entities) {
-    // Rule 1: high complexity without test coverage
+    // Domain from entity (set at index time) or fallback to path classification
+    const domain = entity.domain ?? classifyEntityDomain(entity.file);
+
+    // Rule 1: high complexity without test coverage — engine only
+    // (M47 task #31: UI complexity is a UX concern, not an engine reliability gap)
     if (
+      domain === "engine" &&
       entity.complexity >= HIGH_COMPLEXITY_THRESHOLD &&
       (entity.type === "function" || entity.type === "class") &&
       !hasTestFile(appPath, entity.file)
@@ -306,14 +324,19 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         },
         headSha,
         detectedAt: now,
+        domain,
       });
     }
 
-    // Rule 2: IO dependency without retry
+    // Rule 2: IO dependency without retry — engine + shared only
     const hasIoDep = entity.dependencies.some((d) =>
       IO_IMPORTS.some((io) => d.includes(io)),
     );
-    if (hasIoDep && !fileContainsPattern(appPath, entity.file, RETRY_PATTERNS)) {
+    if (
+      hasIoDep &&
+      domain !== "ui" &&
+      !fileContainsPattern(appPath, entity.file, RETRY_PATTERNS)
+    ) {
       gaps.push({
         id: `gap-${entity.entityId}-missing-retry`,
         file: entity.file,
@@ -328,11 +351,16 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         },
         headSha,
         detectedAt: now,
+        domain,
       });
     }
 
-    // Rule 3: IO dependency without error handling
-    if (hasIoDep && !fileContainsPattern(appPath, entity.file, ERROR_HANDLING_PATTERNS)) {
+    // Rule 3: IO dependency without error handling — engine + shared only
+    if (
+      hasIoDep &&
+      domain !== "ui" &&
+      !fileContainsPattern(appPath, entity.file, ERROR_HANDLING_PATTERNS)
+    ) {
       gaps.push({
         id: `gap-${entity.entityId}-no-error-handling`,
         file: entity.file,
@@ -347,10 +375,11 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         },
         headSha,
         detectedAt: now,
+        domain,
       });
     }
 
-    // Rule 4: exported but never imported
+    // Rule 4: exported but never imported — all domains
     if (
       entity.exported &&
       entity.type === "function" &&
@@ -373,11 +402,12 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         },
         headSha,
         detectedAt: now,
+        domain,
       });
     }
 
-    // Rule 5: extreme complexity
-    if (entity.complexity >= 0.9 && entity.type === "function") {
+    // Rule 5: extreme complexity — engine only
+    if (domain === "engine" && entity.complexity >= 0.9 && entity.type === "function") {
       gaps.push({
         id: `gap-${entity.entityId}-high-complexity`,
         file: entity.file,
@@ -392,6 +422,7 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         },
         headSha,
         detectedAt: now,
+        domain,
       });
     }
   }
@@ -415,6 +446,13 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
     critical: finalGaps.filter((g) => g.confidence >= 0.90).length,
     high: finalGaps.filter((g) => g.confidence >= 0.80 && g.confidence < 0.90).length,
     medium: finalGaps.filter((g) => g.confidence < 0.80).length,
+    // M47 task #31: domain breakdown for OODA filtering
+    byDomain: {
+      engine: finalGaps.filter((g) => g.domain === "engine").length,
+      ui: finalGaps.filter((g) => g.domain === "ui").length,
+      test: finalGaps.filter((g) => g.domain === "test").length,
+      shared: finalGaps.filter((g) => g.domain === "shared").length,
+    },
   };
 
   const snapshot: GapSnapshot = {

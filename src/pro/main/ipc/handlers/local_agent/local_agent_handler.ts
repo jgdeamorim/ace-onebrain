@@ -97,6 +97,11 @@ import {
   buildKnowledgeContextBlock,
 } from "@/ipc/utils/knowledge_store";
 import { oodaEngine } from "./ooda_engine";
+import {
+  startCommitIndexerBackground,
+  startEntityIndexerBackground,
+  startGapDetectorBackground,
+} from "./ooda_engine";
 import { langfuseClient } from "@/ipc/utils/langfuse_client";
 
 const logger = log.scope("local_agent_handler");
@@ -394,6 +399,25 @@ export async function handleLocalAgentStream(
   // TrajectoryRecorder: initialize now that appPath is available (ADR-001)
   if (brainTrackingEnabled) {
     trajectory = new TrajectoryRecorder(req.chatId, dyadRequestId, appPath);
+  }
+
+  // ── Background indexers startup (task #23) ───────────────────────────────
+  // Wire background jobs on first agent call per app. All starters are idempotent
+  // (no-op if already running for this appPath). Feature-flagged per setting.
+  if (settings.enableCommitGraph !== false) {
+    startCommitIndexerBackground(appPath, settings).catch((err) =>
+      logger.warn("CommitIndexer start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableCodeEntityIndexer !== false) {
+    startEntityIndexerBackground(appPath, settings).catch((err) =>
+      logger.warn("EntityIndexer start failed (non-fatal):", err),
+    );
+  }
+  if (settings.enableGapDetector !== false) {
+    startGapDetectorBackground(appPath).catch((err) =>
+      logger.warn("GapDetector start failed (non-fatal):", err),
+    );
   }
 
   // ── ADR-002: Skills injection ────────────────────────────────────────────

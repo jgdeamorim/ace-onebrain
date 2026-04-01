@@ -54,6 +54,48 @@ const SKIP_DIRS = new Set([
   "__mocks__",
 ]);
 
+// ─── Domain classification (M47 task #31) ─────────────────────────────────────
+//
+// Engine = autonomous backend (process boundary: Electron main, IPC, db, lib)
+// UI     = React renderer (components, atoms, hooks, pages)
+// Test   = test files (TIER 0 — gap detector never modifies these)
+// Shared = bridges, scripts, config (used by both)
+//
+// Rules applied at index time so OODA can filter engine gaps without re-parsing.
+
+const ENGINE_PATH_PREFIXES = [
+  "src/pro/main/",
+  "src/main/",
+  "src/ipc/",
+  "src/db/",
+  "src/lib/",
+  "src/errors/",
+];
+
+const UI_PATH_PREFIXES = [
+  "src/components/",
+  "src/atoms/",
+  "src/hooks/",
+  "src/pages/",
+  "src/app/",
+  "src/styles/",
+];
+
+const TEST_PATH_MARKERS = ["__tests__", ".test.", ".spec.", "__mocks__"];
+
+export type EntityDomain = "engine" | "ui" | "test" | "shared";
+
+/**
+ * Classify a source file into an architectural domain.
+ * Uses path prefix matching — no imports needed at classification time.
+ */
+export function classifyEntityDomain(relPath: string): EntityDomain {
+  if (TEST_PATH_MARKERS.some((m) => relPath.includes(m))) return "test";
+  if (ENGINE_PATH_PREFIXES.some((p) => relPath.startsWith(p))) return "engine";
+  if (UI_PATH_PREFIXES.some((p) => relPath.startsWith(p))) return "ui";
+  return "shared";
+}
+
 // ─── Public types ─────────────────────────────────────────────────────────────
 
 export interface CodeEntity {
@@ -85,6 +127,12 @@ export interface CodeEntity {
   fileHash: string;
   /** git HEAD SHA at index time (M47: temporal consistency). */
   headSha: string;
+  /**
+   * Architectural domain (M47 task #31).
+   * Set at index time from file path — enables OODA to filter engine-only gaps
+   * and prevents UI metric pollution from contaminating engine gap analysis.
+   */
+  domain: EntityDomain;
 }
 
 export interface EntitySearchResult {
@@ -263,6 +311,8 @@ function nodeToEntity(
   const endLine = sourceFile.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
   const lineCount = endLine - startLine + 1;
   const exported = hasExportModifier(node);
+  // M47 task #31: domain set at index time from file path prefix
+  const domain = classifyEntityDomain(file);
 
   // Functions
   if (ts.isFunctionDeclaration(node) && node.name) {
@@ -285,6 +335,7 @@ function nodeToEntity(
       signature: `function ${name}(${params.join(", ")}): ${returnType} — ${file}`,
       fileHash,
       headSha,
+      domain,
     };
   }
 
@@ -343,6 +394,7 @@ function nodeToEntity(
       signature: `class ${name} { ${methods.join(", ")} } — ${file}`,
       fileHash,
       headSha,
+      domain,
     };
   }
 
@@ -367,6 +419,7 @@ function nodeToEntity(
       signature: `interface ${name} { ${members.join("; ")} } — ${file}`,
       fileHash,
       headSha,
+      domain,
     };
   }
 
@@ -388,6 +441,7 @@ function nodeToEntity(
       signature: `type ${name} — ${file}`,
       fileHash,
       headSha,
+      domain,
     };
   }
 
@@ -410,6 +464,7 @@ function nodeToEntity(
       signature: `enum ${name} { ${members.join(", ")} } — ${file}`,
       fileHash,
       headSha,
+      domain,
     };
   }
 
