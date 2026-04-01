@@ -386,7 +386,7 @@ line 5`;
 
     it("builds XML with path only", () => {
       const result = readFileTool.buildXml?.({ path: "src/App.tsx" }, false);
-      expect(result).toBe('<dyad-read path="src/App.tsx"></dyad-read>');
+      expect(result).toBe('<brain-read path="src/App.tsx"></brain-read>');
     });
 
     it("includes start_line attribute when provided", () => {
@@ -395,7 +395,7 @@ line 5`;
         false,
       );
       expect(result).toBe(
-        '<dyad-read path="src/App.tsx" start_line="10"></dyad-read>',
+        '<brain-read path="src/App.tsx" start_line="10"></brain-read>',
       );
     });
 
@@ -405,7 +405,7 @@ line 5`;
         false,
       );
       expect(result).toBe(
-        '<dyad-read path="src/App.tsx" end_line="50"></dyad-read>',
+        '<brain-read path="src/App.tsx" end_line="50"></brain-read>',
       );
     });
 
@@ -419,7 +419,7 @@ line 5`;
         false,
       );
       expect(result).toBe(
-        '<dyad-read path="src/App.tsx" start_line="10" end_line="50"></dyad-read>',
+        '<brain-read path="src/App.tsx" start_line="10" end_line="50"></brain-read>',
       );
     });
 

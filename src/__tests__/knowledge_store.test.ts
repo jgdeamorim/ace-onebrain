@@ -26,7 +26,7 @@ describe("knowledge_store (filesystem)", () => {
     expect(item.id).toBeTruthy();
     expect(item.title).toBe("Auth Guide");
     expect(item.content).toBe("Use JWT.");
-    const artifactPath = path.join(tmpDir, ".dyad", "knowledge", item.id, "artifact.md");
+    const artifactPath = path.join(tmpDir, ".brain", "knowledge", item.id, "artifact.md");
     expect(fs.existsSync(artifactPath)).toBe(true);
   });
 
