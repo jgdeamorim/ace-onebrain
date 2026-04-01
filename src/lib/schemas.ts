@@ -452,6 +452,23 @@ export function hasDyadProKey(settings: UserSettings): boolean {
   return !!settings.providerSettings?.auto?.apiKey?.value;
 }
 
+// ─── Provider API key helpers (Sprint 10) ────────────────────────────────────
+
+/** Returns the OpenAI API key from providerSettings, or undefined. */
+export function getOpenAiApiKey(settings: UserSettings): string | undefined {
+  return settings.providerSettings?.openai?.apiKey?.value ?? undefined;
+}
+
+/** Returns the Anthropic API key from providerSettings, or undefined. */
+export function getAnthropicApiKey(settings: UserSettings): string | undefined {
+  return settings.providerSettings?.anthropic?.apiKey?.value ?? undefined;
+}
+
+/** Returns true if both Anthropic and OpenAI API keys are configured. */
+export function hasRequiredApiKeys(settings: UserSettings): boolean {
+  return !!getOpenAiApiKey(settings) && !!getAnthropicApiKey(settings);
+}
+
 /**
  * Gets the effective default chat mode based on settings, pro status, and free quota availability.
  * - If defaultChatMode is set and valid for the user's Pro status, use it

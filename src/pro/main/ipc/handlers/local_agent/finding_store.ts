@@ -18,6 +18,7 @@ import log from "electron-log";
 import fs from "node:fs";
 import path from "node:path";
 import { readSettings } from "@/main/settings";
+import { getOpenAiApiKey } from "@/lib/schemas";
 import type {
   AdversarialFinding,
   FindingSeverity,
@@ -109,13 +110,14 @@ function findingUuid(finding: AdversarialFinding): string {
 
 async function embedText(text: string): Promise<number[]> {
   const settings = await readSettings();
-  if (!settings.openAiApiKey) {
-    throw new Error("finding_store: openAiApiKey required for embedding");
+  const apiKey = getOpenAiApiKey(settings);
+  if (!apiKey) {
+    throw new Error("finding_store: OpenAI API key required for embedding (Settings → Providers → OpenAI)");
   }
 
   const { embed } = await import("ai");
   const { createOpenAI } = await import("@ai-sdk/openai");
-  const openai = createOpenAI({ apiKey: settings.openAiApiKey as string });
+  const openai = createOpenAI({ apiKey });
   const { embedding } = await embed({
     model: openai.embedding("text-embedding-3-small"),
     value: text,

@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { readSettings } from "@/main/settings";
+import { getOpenAiApiKey } from "@/lib/schemas";
 import {
   neutralBelief,
   recordCited,
@@ -289,13 +290,14 @@ class EmbeddingUnavailableError extends Error {
 async function embedText(text: string): Promise<number[]> {
   const settings = await readSettings();
 
-  if (!settings.openAiApiKey) {
+  const apiKey = getOpenAiApiKey(settings);
+  if (!apiKey) {
     throw new EmbeddingUnavailableError();
   }
 
   const { embed } = await import("ai");
   const { createOpenAI } = await import("@ai-sdk/openai");
-  const openai = createOpenAI({ apiKey: settings.openAiApiKey as string });
+  const openai = createOpenAI({ apiKey });
   const { embedding } = await embed({
     model: openai.embedding("text-embedding-3-small"),
     value: text,
@@ -317,7 +319,7 @@ async function embedText(text: string): Promise<number[]> {
 export async function indexRecentCommits(appPath: string): Promise<number> {
   // FIX-B: early exit if embedding unavailable
   const settings = await readSettings();
-  if (!settings.openAiApiKey) {
+  if (!getOpenAiApiKey(settings)) {
     logger.debug("commit_indexer: openAiApiKey absent — indexing skipped (no zero vector pollution)");
     return 0;
   }

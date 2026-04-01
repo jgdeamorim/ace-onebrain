@@ -20,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { readSettings } from "@/main/settings";
+import { getOpenAiApiKey } from "@/lib/schemas";
 
 const logger = log.scope("entity_indexer");
 
@@ -483,13 +484,14 @@ class EmbeddingUnavailableError extends Error {
 
 async function embedText(text: string): Promise<number[]> {
   const settings = await readSettings();
-  if (!settings.openAiApiKey) {
+  const apiKey = getOpenAiApiKey(settings);
+  if (!apiKey) {
     throw new EmbeddingUnavailableError();
   }
 
   const { embed } = await import("ai");
   const { createOpenAI } = await import("@ai-sdk/openai");
-  const openai = createOpenAI({ apiKey: settings.openAiApiKey as string });
+  const openai = createOpenAI({ apiKey });
   const { embedding } = await embed({
     model: openai.embedding("text-embedding-3-small"),
     value: text,
@@ -527,7 +529,7 @@ async function embedEntities(
  */
 export async function indexCodeEntities(appPath: string): Promise<number> {
   const settings = await readSettings();
-  if (!settings.openAiApiKey) {
+  if (!getOpenAiApiKey(settings)) {
     logger.debug("entity_indexer: openAiApiKey absent — skipped");
     return 0;
   }
