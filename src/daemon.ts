@@ -189,21 +189,21 @@ async function main() {
     } = await import("./pro/main/ipc/handlers/local_agent/ooda_engine");
 
     if (settings.enableCommitGraph !== false) {
-      startCommitIndexerBackground(appPath, settings).catch((err: unknown) =>
+      Promise.resolve(startCommitIndexerBackground(appPath, settings)).catch((err: unknown) =>
         logger.warn("CommitIndexer start failed (non-fatal):", err),
       );
       logger.info("Commit indexer started");
     }
 
     if (settings.enableCodeEntityIndexer !== false) {
-      startEntityIndexerBackground(appPath, settings).catch((err: unknown) =>
+      Promise.resolve(startEntityIndexerBackground(appPath, settings)).catch((err: unknown) =>
         logger.warn("EntityIndexer start failed (non-fatal):", err),
       );
       logger.info("Entity indexer started");
     }
 
     if (settings.enableGapDetector !== false) {
-      startGapDetectorBackground(appPath).catch((err: unknown) =>
+      Promise.resolve(startGapDetectorBackground(appPath)).catch((err: unknown) =>
         logger.warn("GapDetector start failed (non-fatal):", err),
       );
       logger.info("Gap detector started");
@@ -222,7 +222,7 @@ async function main() {
       const { startAutoEvolutionLoop } = await import(
         "./pro/main/ipc/handlers/local_agent/auto_evolution_engine"
       );
-      startAutoEvolutionLoop(appPath).catch((err: unknown) =>
+      Promise.resolve(startAutoEvolutionLoop(appPath)).catch((err: unknown) =>
         logger.warn("AutoEvolution start failed (non-fatal):", err),
       );
       logger.info("Auto-evolution loop started");
