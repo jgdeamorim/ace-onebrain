@@ -358,6 +358,8 @@ const BaseUserSettingsFields = {
   enableKnowledgeItems: z.boolean().optional(),
   enableOODA: z.boolean().optional(),
   enableCommitGraph: z.boolean().optional(),
+  enableCodeEntityIndexer: z.boolean().optional(),
+  enableGapDetector: z.boolean().optional(),
   dailyBudgetUSD: z.number().optional(),
   oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),

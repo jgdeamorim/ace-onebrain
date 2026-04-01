@@ -31,6 +31,14 @@ import {
   startCommitIndexerBackground,
 } from "./commit_indexer";
 import { posteriorEffective } from "./commit_scorer";
+import {
+  searchCodeEntities,
+  startEntityIndexerBackground,
+} from "./code_entity_indexer";
+import {
+  readGapSnapshot,
+  startGapDetectorBackground,
+} from "./gap_detector";
 import type { IpcMainInvokeEvent } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -123,12 +131,18 @@ export class OODAEngine {
    *   2. Commit Graph search (Sprint 6, enableCommitGraph=true):
    *      Index recent commits → Qdrant search by userPrompt → gate cosine >= 0.65
    *      → rank by posteriorEffective → inject top-1 commit (CommitContextBudget 800 chars).
-   *   3. Walk `src/` for .ts/.tsx/.js files (up to MAX_OBSERVE_FILES, truncated).
+   *   3. Code Entity search (Sprint 8, enableCodeEntityIndexer=true):
+   *      Qdrant search by userPrompt → top-3 relevant entities injected as context.
+   *   4. Gap snapshot (Sprint 8, enableGapDetector=true):
+   *      Read pre-computed gap snapshot from Redis/fs in O(1) — M47 correction.
+   *   5. Walk `src/` for .ts/.tsx/.js files (up to MAX_OBSERVE_FILES, truncated).
    */
   async observe(
     appPath: string,
     userPrompt?: string,
     enableCommitGraph?: boolean,
+    enableEntitySearch?: boolean,
+    enableGaps?: boolean,
   ): Promise<FileSnapshot[]> {
     const snapshots: FileSnapshot[] = [];
 
@@ -208,7 +222,70 @@ export class OODAEngine {
       }
     }
 
-    // 3. Source files from src/
+    // 3. Code Entity search (Sprint 8 — M47 approved)
+    //    Searches onebrain_code_entities by userPrompt → top-3 injected as context.
+    //    Background indexer populates entities — observe() only searches.
+    if (enableEntitySearch && userPrompt) {
+      try {
+        const entityResults = await searchCodeEntities(userPrompt, 3);
+        for (const result of entityResults) {
+          const e = result.entity;
+          const summary =
+            `[entity:${e.type}] ${e.signature}\n` +
+            `complexity: ${e.complexity.toFixed(2)} | lines: ${e.lineCount} | ` +
+            `deps: ${e.dependencies.slice(0, 5).join(", ")}`;
+
+          snapshots.push({
+            path: `[code_entity:${e.name}]`,
+            content:
+              summary.length > COMMIT_CONTEXT_MAX_CHARS
+                ? summary.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "\n[truncated]"
+                : summary,
+          });
+        }
+        if (entityResults.length > 0) {
+          logger.debug(
+            `observe: ${entityResults.length} code entities injected`,
+          );
+        }
+      } catch (err) {
+        logger.warn("observe: entity search failed (non-fatal):", err);
+      }
+    }
+
+    // 4. Gap snapshot (Sprint 8 — M47 approved)
+    //    Read pre-computed gaps from Redis/fs in O(1).
+    //    Gap detector runs in background — observe() never triggers detection.
+    if (enableGaps) {
+      try {
+        const gapSnapshot = await readGapSnapshot(appPath);
+        if (gapSnapshot && gapSnapshot.gaps.length > 0) {
+          const topGaps = gapSnapshot.gaps.slice(0, 3);
+          const gapSummary = topGaps
+            .map(
+              (g) =>
+                `[${g.type}] ${g.entity ?? g.file}: ${g.description} (conf=${g.confidence.toFixed(2)})`,
+            )
+            .join("\n");
+
+          snapshots.push({
+            path: `[gap_snapshot:${gapSnapshot.stats.total} gaps]`,
+            content:
+              gapSummary.length > COMMIT_CONTEXT_MAX_CHARS
+                ? gapSummary.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "\n[truncated]"
+                : gapSummary,
+          });
+
+          logger.debug(
+            `observe: ${topGaps.length} gaps injected (${gapSnapshot.stats.critical} critical)`,
+          );
+        }
+      } catch (err) {
+        logger.warn("observe: gap snapshot read failed (non-fatal):", err);
+      }
+    }
+
+    // 5. Source files from src/
     const srcDir = path.join(appPath, "src");
     if (!fs.existsSync(srcDir)) {
       return snapshots;
@@ -587,6 +664,8 @@ export class OODAEngine {
 
 export const oodaEngine = new OODAEngine();
 
-// Re-export background indexer starter so local_agent_handler can wire it
-// at app startup — keeps indexing off the OODA critical path (FIX-D).
+// Re-export background starters so local_agent_handler can wire them
+// at app startup — keeps indexing/detection off the OODA critical path.
 export { startCommitIndexerBackground } from "./commit_indexer";
+export { startEntityIndexerBackground } from "./code_entity_indexer";
+export { startGapDetectorBackground } from "./gap_detector";
