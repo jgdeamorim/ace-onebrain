@@ -33,7 +33,7 @@ const ENTITIES_COLLECTION = "onebrain_code_entities";
 const VECTOR_SIZE = 1536;
 
 /** Max files to scan per index run. */
-const MAX_FILES_PER_RUN = 200;
+const MAX_FILES_PER_RUN = 5000;
 
 /** Background indexer interval — 5 minutes. */
 const BACKGROUND_INDEX_INTERVAL_MS = 5 * 60_000;
@@ -106,7 +106,7 @@ export interface CodeEntity {
   /** Entity name. */
   name: string;
   /** Entity kind. */
-  type: "function" | "class" | "interface" | "type" | "enum" | "variable";
+  type: "function" | "class" | "interface" | "type" | "enum" | "variable" | "constant" | "barrel";
   /** Whether the entity is exported. */
   exported: boolean;
   /** 1-indexed start line. */
@@ -366,9 +366,86 @@ function nodeToEntity(
           signature: `const ${name} = (${params.join(", ")}) => ... — ${file}`,
           fileHash,
           headSha,
+          domain,
         };
       }
     }
+  }
+
+  // Exported constants (non-function)
+  if (ts.isVariableStatement(node) && exported) {
+    const decl = node.declarationList.declarations[0];
+    if (decl && ts.isIdentifier(decl.name)) {
+      const name = decl.name.text;
+      // Skip if already handled as arrow function above
+      if (decl.initializer && (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))) {
+        // Already handled above — fall through to return null
+      } else {
+        return {
+          entityId: entityUuid(fileHash, name),
+          file,
+          name,
+          type: "constant",
+          exported: true,
+          startLine,
+          endLine,
+          lineCount,
+          parameters: [],
+          dependencies,
+          complexity: 0,
+          signature: `const ${name} = ... — ${file}`,
+          fileHash,
+          headSha,
+          domain,
+        };
+      }
+    }
+  }
+
+  // Wildcard barrel re-exports: export * from './module'
+  if (ts.isExportDeclaration(node) && !node.exportClause && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    const mod = node.moduleSpecifier.text;
+    return {
+      entityId: entityUuid(fileHash, `barrel_wildcard:${mod}`),
+      file,
+      name: `barrel_wildcard:${mod}`,
+      type: "barrel",
+      exported: true,
+      startLine,
+      endLine,
+      lineCount,
+      parameters: [],
+      dependencies,
+      complexity: 0,
+      signature: `export * from '${mod}' — ${file}`,
+      fileHash,
+      headSha,
+      domain,
+    };
+  }
+
+  // Barrel re-exports: export { Foo, Bar } from './module'
+  if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+    const names = node.exportClause.elements.map(e => e.name.text);
+    const moduleSpecifier = node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+      ? node.moduleSpecifier.text : "unknown";
+    return {
+      entityId: entityUuid(fileHash, `barrel:${names.join(",")}`),
+      file,
+      name: `barrel:${names.join(",")}`,
+      type: "barrel",
+      exported: true,
+      startLine,
+      endLine,
+      lineCount,
+      parameters: names.map(n => n),
+      dependencies,
+      complexity: 0,
+      signature: `export { ${names.join(", ")} } from '${moduleSpecifier}' — ${file}`,
+      fileHash,
+      headSha,
+      domain,
+    };
   }
 
   // Classes
@@ -678,6 +755,18 @@ export async function indexCodeEntities(appPath: string): Promise<number> {
     } catch (err) {
       logger.warn(`entity_indexer: Qdrant upsert failed (batch ${i}):`, err);
     }
+  }
+
+  // Cleanup orphan entities from previous headSha (F02)
+  try {
+    await qdrant("POST", `/collections/${ENTITIES_COLLECTION}/points/delete`, {
+      filter: {
+        must_not: [{ key: "headSha", match: { value: headSha } }],
+      },
+    });
+    logger.info(`entity_indexer: cleaned orphan entities (headSha != ${headSha.slice(0, 8)})`);
+  } catch (err) {
+    logger.warn("entity_indexer: orphan cleanup failed (non-fatal):", err);
   }
 
   // Persist state

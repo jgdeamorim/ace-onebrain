@@ -1,0 +1,35 @@
+{
+  "selectedModel": {
+    "name": "auto",
+    "provider": "auto"
+  },
+  "providerSettings": {
+    "openai": {}
+  },
+  "telemetryConsent": "opted_in",
+  "telemetryUserId": "00cd34c7-5771-4aed-a4c0-270e7e6b7bd4",
+  "hasRunBefore": true,
+  "experiments": {},
+  "lastShownReleaseNotesVersion": "0.41.0",
+  "enableProLazyEditsMode": true,
+  "enableProSmartFilesContextMode": true,
+  "selectedTemplateId": "react",
+  "selectedThemeId": "default",
+  "language": "pt-BR",
+  "enableAutoFixProblems": false,
+  "autoExpandPreviewPanel": true,
+  "enableNativeGit": true,
+  "enableAutoUpdate": true,
+  "releaseChannel": "stable",
+  "isRunning": false,
+  "lastKnownPerformance": {
+    "timestamp": 1775077099328,
+    "memoryUsageMB": 172,
+    "cpuUsagePercent": 16.98,
+    "systemMemoryUsageMB": 5376,
+    "systemMemoryTotalMB": 7719,
+    "systemCpuPercent": 58.32
+  },
+  "enableContextCompaction": true,
+  "selectedChatMode": "local-agent"
+}
