@@ -40,6 +40,7 @@ import { registerAgentToolHandlers } from "../pro/main/ipc/handlers/local_agent/
 import { registerFreeAgentQuotaHandlers } from "./handlers/free_agent_quota_handlers";
 import { registerMediaHandlers } from "./handlers/media_handlers";
 import { registerImageGenerationHandlers } from "./handlers/image_generation_handlers";
+import { registerNetworkHandlers } from "./handlers/network_handlers";
 
 export function registerIpcHandlers() {
   // Register all IPC handlers by category
@@ -82,6 +83,7 @@ export function registerIpcHandlers() {
   registerSecurityHandlers();
   registerVisualEditingHandlers();
   registerAgentToolHandlers();
+  registerNetworkHandlers();
   registerFreeAgentQuotaHandlers();
   registerMediaHandlers();
   registerImageGenerationHandlers();

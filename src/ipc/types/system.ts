@@ -92,6 +92,22 @@ export const TelemetryEventPayloadSchema = z.object({
 
 export type TelemetryEventPayload = z.infer<typeof TelemetryEventPayloadSchema>;
 
+export const NetworkInterfaceSchema = z.object({
+  name: z.string(),
+  type: z.enum(["wifi", "usb", "ethernet", "bluetooth", "other"]),
+  address: z.string().nullable(),
+  online: z.boolean(),
+});
+
+export const NetworkStatusSchema = z.object({
+  isOnline: z.boolean(),
+  interfaces: z.array(NetworkInterfaceSchema),
+  activeCount: z.number(),
+});
+
+export type NetworkInterface = z.infer<typeof NetworkInterfaceSchema>;
+export type NetworkStatus = z.infer<typeof NetworkStatusSchema>;
+
 export const ForceCloseDetectedPayloadSchema = z.object({
   performanceData: z
     .object({
@@ -268,6 +284,13 @@ export const systemContracts = {
     channel: "restart-onebrain",
     input: z.void(),
     output: z.void(),
+  }),
+
+  // Network status
+  getNetworkStatus: defineContract({
+    channel: "get-network-status",
+    input: z.void(),
+    output: NetworkStatusSchema,
   }),
 } as const;
 

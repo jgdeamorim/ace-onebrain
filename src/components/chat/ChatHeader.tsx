@@ -35,6 +35,7 @@ import { useRenameBranch } from "@/hooks/useRenameBranch";
 import { isAnyCheckoutVersionInProgressAtom } from "@/store/appAtoms";
 import { LoadingBar } from "../ui/LoadingBar";
 import { UncommittedFilesBanner } from "./UncommittedFilesBanner";
+import { NetworkStatusIndicator } from "./NetworkStatusIndicator";
 
 interface ChatHeaderProps {
   isVersionPaneOpen: boolean;
@@ -213,6 +214,8 @@ export function ChatHeader({
               : `${t("header.versionCount", { count: versions.length })}${versionPostfix}`}
           </Button>
         </div>
+
+        <NetworkStatusIndicator />
 
         <TooltipProvider>
           <Tooltip>
