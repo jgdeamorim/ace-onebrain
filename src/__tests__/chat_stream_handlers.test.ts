@@ -5,7 +5,7 @@ import {
   getBrainRenameTags,
   getBrainAddDependencyTags,
   getBrainDeleteTags,
-} from "@/ipc/utils/brain_tag_parser"";
+} from "@/ipc/utils/brain_tag_parser";
 
 import { processFullResponseActions } from "../ipc/processors/response_processor";
 import {
@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { db } from "../db";
 import { cleanFullResponse } from "../ipc/utils/cleanFullResponse";
 import { gitAdd, gitRemove, gitCommit } from "../ipc/utils/git_utils";
-import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 // Mock fs with default export
 vi.mock("node:fs", async () => {

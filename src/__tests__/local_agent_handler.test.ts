@@ -325,7 +325,7 @@ vi.mock("@/ipc/handlers/compaction/compaction_handler", () => ({
 // ============================================================================
 
 import { handleLocalAgentStream } from "@/pro/main/ipc/handlers/local_agent/local_agent_handler";
-import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 // ============================================================================
 // Tests

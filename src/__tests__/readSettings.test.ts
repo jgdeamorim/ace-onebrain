@@ -10,7 +10,7 @@ import {
 } from "@/main/settings";
 import { getUserDataPath } from "@/paths/paths";
 import { UserSettings } from "@/lib/schemas";
-import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 
 // Mock dependencies
 vi.mock("node:fs");

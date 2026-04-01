@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BrainError, BrainErrorKind } from "@/errors/brain_error"";
+import { BrainError, BrainErrorKind } from "@/errors/brain_error";
 import { shouldFilterTelemetryException } from "@/ipc/utils/telemetry";
 
 describe("shouldFilterTelemetryException", () => {
