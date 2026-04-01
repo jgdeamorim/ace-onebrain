@@ -96,6 +96,7 @@ import {
   searchKnowledgeItems,
   buildKnowledgeContextBlock,
 } from "@/ipc/utils/knowledge_store";
+import { oodaEngine } from "./ooda_engine";
 
 const logger = log.scope("local_agent_handler");
 const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
@@ -711,6 +712,34 @@ export async function handleLocalAgentStream(
         }
       } catch (err) {
         logger.warn("KI injection failed (non-fatal):", err);
+      }
+    }
+
+    // ── ADR-006: OODA Orient phase ───────────────────────────────────────────
+    // When enableOODA is set, run the Orient+Decide phase to produce a TaskSpec
+    // that gets injected into effectiveSystemPrompt as architectural guidance.
+    if (!readOnly && !planModeOnly && settings.enableOODA === true) {
+      try {
+        const oodaResult = await oodaEngine.runOrientPhase({
+          event,
+          appPath,
+          chatId: chat.id,
+          requestId: dyadRequestId,
+          userPrompt: req.prompt,
+          brain,
+          trajectory,
+          budgetGuard,
+          maxRetries: settings.oodaMaxRetries ?? 5,
+          abortSignal: abortController.signal,
+        });
+        if (oodaResult.success && oodaResult.taskSpec) {
+          effectiveSystemPrompt += `\n\n<task_spec>\n${oodaResult.taskSpec}\n</task_spec>`;
+          logger.info(`OODA TaskSpec injected — cycleId: ${oodaResult.cycleId}`);
+        } else if (oodaResult.abortedReason) {
+          logger.warn(`OODA Orient phase skipped: ${oodaResult.abortedReason}`);
+        }
+      } catch (err) {
+        logger.warn("OODA Orient phase failed (continuing without TaskSpec):", err);
       }
     }
 
