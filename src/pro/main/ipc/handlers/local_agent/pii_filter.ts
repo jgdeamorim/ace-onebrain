@@ -97,6 +97,26 @@ const ENTROPY_THRESHOLD = 4.5;
 const ENTROPY_MIN_LENGTH = 20;
 const HIGH_ENTROPY_PLACEHOLDER = "[HIGH_ENTROPY_SECRET]";
 
+// Prefixes that produce high-entropy strings but are NOT secrets
+// (e.g. Vite chunk hashes, content-addressable paths, integrity hashes)
+const ENTROPY_WHITELIST_PREFIXES = [
+  "sha256-",
+  "sha384-",
+  "sha512-",
+  "md5-",
+  "integrity-",
+  // Vite/webpack chunk names: filename.abc12345.js
+  /^[a-zA-Z0-9_-]+\.[a-f0-9]{8,}\.(js|css|wasm)$/,
+] as const;
+
+function isEntropyWhitelisted(token: string): boolean {
+  for (const rule of ENTROPY_WHITELIST_PREFIXES) {
+    if (typeof rule === "string" && token.startsWith(rule)) return true;
+    if (rule instanceof RegExp && rule.test(token)) return true;
+  }
+  return false;
+}
+
 // ─── Core filter ─────────────────────────────────────────────────────────────
 
 /**
@@ -133,7 +153,8 @@ export function filterPii(text: string): PiiFilterResult {
     if (
       token.length > ENTROPY_MIN_LENGTH &&
       !token.includes(" ") &&
-      shannonEntropy(token) > ENTROPY_THRESHOLD
+      shannonEntropy(token) > ENTROPY_THRESHOLD &&
+      !isEntropyWhitelisted(token)
     ) {
       redactedCount += 1;
       reasons.push("high_entropy_secret(1)");
