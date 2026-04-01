@@ -366,6 +366,73 @@ export async function reviewWorktree(
  * Reviews a local diff (non-worktree) via M47.
  * Used for reviewing changes before they are committed.
  */
+/**
+ * M47 pre-act review of a TaskSpec YAML plan (no worktree required).
+ * Called when no worktree exists yet — validates the plan strategy before
+ * execution begins. Less precise than a diff review but catches architecture
+ * and cost concerns early.
+ *
+ * M47 fix: previously this path was silently skipped (line ~569 in ooda_engine).
+ */
+export async function reviewTaskSpec(
+  taskSpec: string,
+  context: string,
+  cycleId: string,
+): Promise<M47ReviewResult> {
+  logger.info(`m47_reviewer [${cycleId}]: pre-act TaskSpec review (no worktree)`);
+
+  const prompt =
+    `## M47 Pre-Act Plan Review\n\n` +
+    `Analyze this execution plan (TaskSpec YAML) for architectural risks, ` +
+    `cost concerns, security implications, and correctness issues BEFORE execution.\n\n` +
+    `**Context**: ${context.slice(0, MAX_CONTEXT_CHARS)}\n\n` +
+    `**TaskSpec (YAML)**:\n\`\`\`yaml\n${taskSpec.slice(0, 2000)}\n\`\`\`\n\n` +
+    `Respond ONLY with valid JSON (no markdown, no prose):\n` +
+    `{"confidence":0.XX,"approved":true/false,"findings":[` +
+    `{"severity":"critical|high|medium|low|info",` +
+    `"category":"security|performance|correctness|architecture|reliability|cost",` +
+    `"confidence":0.XX,` +
+    `"file":"plan",` +
+    `"title":"short title",` +
+    `"description":"detailed explanation",` +
+    `"suggestion":"how to fix"}]}`;
+
+  let rawResponse: string | null = null;
+  for (let attempt = 0; attempt <= M47_MAX_RETRIES; attempt++) {
+    try {
+      rawResponse = await queryM47(prompt);
+      break;
+    } catch (err) {
+      logger.warn(`m47_reviewer [${cycleId}]: attempt ${attempt + 1} failed:`, err);
+      if (attempt < M47_MAX_RETRIES) {
+        await new Promise((r) => setTimeout(r, M47_RETRY_BACKOFF_MS));
+      }
+    }
+  }
+
+  if (!rawResponse) {
+    // Best-effort: if M47 unreachable, allow execution (non-blocking)
+    return {
+      confidence: 0,
+      approved: true,
+      findings: [],
+      adversarialClear: true,
+      rawResponse: "M47 unreachable — plan review skipped",
+    };
+  }
+
+  const findings = parseM47Response(rawResponse, cycleId);
+  const adversarialClear = findings.filter((f) => f.severity === "critical").length === 0;
+
+  return {
+    confidence: 0.7,
+    approved: adversarialClear,
+    findings,
+    adversarialClear,
+    rawResponse,
+  };
+}
+
 export async function reviewLocalChanges(
   appPath: string,
   context: string,

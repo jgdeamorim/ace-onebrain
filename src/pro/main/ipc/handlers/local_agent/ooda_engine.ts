@@ -41,6 +41,7 @@ import {
 } from "./gap_detector";
 import {
   reviewWorktree,
+  reviewTaskSpec,
   type M47ReviewResult,
 } from "./m47_reviewer";
 import { saveFindings } from "./finding_store";
@@ -123,6 +124,17 @@ export interface OODACycleResult {
 
 export class OODAEngine {
   private diffScoreEngine: DiffScoreEngine;
+
+  /**
+   * In-process counter of currently active (reserved but not yet completed) cycles.
+   * M47 fix: prevents budget race condition when multiple cycles start concurrently —
+   * each reads the same dailyUsageUSD before any records cost, allowing all to pass
+   * even when budget is near the limit.
+   *
+   * Max concurrent cycles = 1 (sequential). Increase only after Redis SETNX is wired.
+   */
+  private _activeCycles = 0;
+  private static readonly MAX_CONCURRENT_CYCLES = 1;
 
   constructor() {
     this.diffScoreEngine = new DiffScoreEngine(0.85);
@@ -340,12 +352,14 @@ export class OODAEngine {
       throw new Error("Aborted before orientAndDecide");
     }
 
-    // Build snapshot summary (paths + first 200 chars each)
+    // Build snapshot summary (paths + first COMMIT_CONTEXT_MAX_CHARS each).
+    // M47 fix: was 200 chars — neutralised 90% of entity/gap intelligence from Sprint 8.
+    // Now aligned with CommitContextBudget (1500 chars).
     const snapshotSummary = snapshot
       .map((f) => {
         const preview =
-          f.content.length > 200
-            ? f.content.slice(0, 200) + "…"
+          f.content.length > COMMIT_CONTEXT_MAX_CHARS
+            ? f.content.slice(0, COMMIT_CONTEXT_MAX_CHARS) + "…"
             : f.content;
         return `### ${f.path}\n${preview}`;
       })
@@ -477,6 +491,7 @@ export class OODAEngine {
     const mergeLockAcquired = await this.acquireMergeLock(cycleId);
     if (!mergeLockAcquired) {
       logger.warn(`runOrientPhase [${cycleId}]: could not acquire merge lock`);
+      this.releaseActiveCycle();
       return {
         success: false,
         cycleId,
@@ -563,10 +578,13 @@ export class OODAEngine {
               cycleId,
             );
           } else {
-            // No worktree yet — M47 reviews the TaskSpec plan
-            // (lightweight review, full diff review happens post-Act)
-            logger.debug(
-              `runOrientPhase [${cycleId}]: no worktree — M47 review skipped (pre-act only)`,
+            // No worktree yet — M47 reviews the TaskSpec plan before execution.
+            // M47 fix: was silently skipped. Now performs lightweight plan review
+            // to catch architecture/cost/security concerns pre-act.
+            m47Review = await reviewTaskSpec(
+              taskSpec,
+              `OODA cycle ${cycleId}: ${userPrompt}`,
+              cycleId,
             );
           }
 
@@ -622,6 +640,7 @@ export class OODAEngine {
       };
     } finally {
       await this.releaseMergeLock(cycleId);
+      this.releaseActiveCycle();
     }
   }
 
@@ -642,6 +661,16 @@ export class OODAEngine {
    *     handler via BudgetGuard.recordCost().
    */
   private reserveCycleQuota(budgetGuard: BudgetGuard): boolean {
+    // M47 fix: concurrency gate — prevents race condition where N concurrent cycles
+    // all read the same dailyUsageUSD snapshot before any records cost.
+    // JS is single-threaded so _activeCycles check+increment is atomic here.
+    if (this._activeCycles >= OODAEngine.MAX_CONCURRENT_CYCLES) {
+      logger.warn(
+        `reserveCycleQuota: denied — ${this._activeCycles} active cycle(s) already running (max ${OODAEngine.MAX_CONCURRENT_CYCLES})`,
+      );
+      return false;
+    }
+
     const status = budgetGuard.checkSync();
 
     if (!status.allowed) {
@@ -659,7 +688,15 @@ export class OODAEngine {
       return false;
     }
 
+    // Reserve the slot — released in finally block via releaseActiveCycle()
+    this._activeCycles++;
     return true;
+  }
+
+  private releaseActiveCycle(): void {
+    if (this._activeCycles > 0) {
+      this._activeCycles--;
+    }
   }
 
   /**
