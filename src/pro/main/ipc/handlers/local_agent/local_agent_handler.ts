@@ -84,6 +84,7 @@ import { DEFAULT_MAX_TOOL_CALL_STEPS } from "@/constants/settings_constants";
 import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
 import { BrainStateMachine } from "./brain_state_machine";
 import { TrajectoryRecorder } from "./trajectory_recorder";
+import { BudgetGuard } from "./budget_guard";
 
 const logger = log.scope("local_agent_handler");
 const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
@@ -300,6 +301,10 @@ export async function handleLocalAgentStream(
     : null;
   // TrajectoryRecorder initialized after appPath is resolved below (needs chat.app.path)
   let trajectory: TrajectoryRecorder | null = null;
+
+  // BudgetGuard (ADR-005/M47): synchronous kill switch before every LLM call
+  const budgetGuard = new BudgetGuard(null, settings.dailyBudgetUSD ?? 10);
+
 
   let fullResponse = "";
   let streamingPreview = ""; // Temporary preview for current tool, not persisted
@@ -672,6 +677,19 @@ export async function handleLocalAgentStream(
       }> = [];
       let terminatedRetryCount = 0;
       let needsContinuationInstruction = false;
+
+      // BudgetGuard: synchronous kill switch before each LLM call (M47 ADR-005)
+      const budgetStatus = budgetGuard.checkSync();
+      if (!budgetStatus.allowed) {
+        logger.warn("BudgetGuard blocked LLM call:", budgetStatus.reason);
+        safeSend(event.sender, "chat:response:error", {
+          chatId: req.chatId,
+          error: `Budget limit reached: ${budgetStatus.reason}`,
+        });
+        brain?.dispose();
+        trajectory?.release("aborted");
+        return false;
+      }
 
       // Retry loop: if the stream terminates with a transient error, captured text/tool events are replayed into message history, a continuation instruction is appended, and the stream is re-opened.
       while (!abortController.signal.aborted) {
