@@ -203,13 +203,23 @@ if (settings.enableKnowledgeItems !== false) {
 
 ---
 
-## Upgrade Path v2 (fora do escopo atual)
+## Atualização — 2026-04-01 (Qdrant disponível via docker-compose.light.yml)
 
-Quando validada a adoção da feature:
-1. Adicionar `@xenova/transformers` (WASM, roda no Electron main process)
-2. Gerar embeddings 384d no momento de criação do KI
-3. Substituir fuse.js por cosine similarity para `searchKnowledgeItems`
-4. Manter fuse.js como fallback (cold start do modelo WASM)
+**Upgrade path v2 torna-se v1:** Com Qdrant disponível localmente, embeddings são gerados via OpenAI `text-embedding-3-small` (1536d) e armazenados na collection `knowledge_items`. fuse.js passa a ser **fallback** quando Qdrant está offline.
+
+```typescript
+// Pipeline atualizado de createKnowledgeItem():
+// 1. Gera embedding via OpenAI text-embedding-3-small
+// 2. Upsert em Qdrant collection knowledge_items (id, vector, payload)
+// 3. Atualiza summaries.json (para fallback fuse.js)
+// 4. Salva content.md em .dyad/knowledge/<uuid>/
+
+// searchKnowledgeItems():
+// 1. Tenta Qdrant cosine similarity (threshold 0.78)
+// 2. Fallback: fuse.js em summaries.json se Qdrant offline
+```
+
+**KI só commitado após diff_score:** Em ciclos de geração (ADR-006), um KI é criado no worktree de geração e só persiste em `.dyad/knowledge/` após o ciclo ter diff_score > 0.92.
 
 ---
 

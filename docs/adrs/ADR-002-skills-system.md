@@ -223,8 +223,25 @@ Default: `undefined` (funciona como `true`).
 
 ---
 
+## Atualização — 2026-04-01 (ADR-005 + ADR-006)
+
+**Intent matching:** Com Qdrant disponível (docker-compose.light.yml), o matching de skills contextual migra de fuse.js para **Qdrant semantic similarity**:
+
+```typescript
+// v1: fuse.js (fallback quando Qdrant indisponível)
+// v2: Qdrant collection skills_manifest com embeddings text-embedding-3-small
+//     cosine similarity contra description + triggers de cada skill
+//     threshold: 0.75 (mais preciso que fuse.js threshold 0.6)
+```
+
+**Skill validation em worktree:** Antes de injetar uma static skill no system prompt, o sistema valida que o SKILL.md está bem-formado em um worktree de validação (leve — sem npm test completo).
+
+**GPT-4o gera skills:** O pipeline de geração (ADR-006) pode criar novas skills como output de um ciclo — GPT-4o gera o SKILL.md, Codex valida o frontmatter, Claude aprova antes do commit.
+
 ## Referências
 
 - Antigravity docs: `02-dag.md` (Skills section), `37-skill-system-complete.md`
 - OneBrain: `src/pro/main/ipc/handlers/local_agent/local_agent_handler.ts`
 - OneBrain: `src/prompts/local_agent_prompt.ts`
+- [ADR-005](ADR-005-git-worktree-pipeline.md) — validação de skills em worktree
+- [ADR-006](ADR-006-multimodel-orchestration.md) — GPT-4o como gerador de skills

@@ -183,7 +183,36 @@ Default: `undefined` (funciona como `true`). Desligar: `enableBrainTracking: fal
 
 ---
 
+## Atualização — 2026-04-01 (ADR-005 + ADR-006)
+
+Com a adição do pipeline multi-modelo (ADR-006) e worktrees (ADR-005):
+
+**TrajectoryStep** agora inclui metadados de worktree:
+```typescript
+export interface TrajectoryStep {
+  // ... campos existentes
+  worktreePath?: string;   // path absoluto do worktree onde o step executou
+  worktreeRole?: "planning" | "generation" | "validation" | "integration";
+  cycleId?: string;        // liga o step ao ciclo OODA completo
+  generatedBy?: "claude" | "gpt-4o" | "codex";
+}
+```
+
+**Brain State** agora publica via Redis pub/sub (não só `safeSend` IPC):
+```typescript
+// Redis pub/sub: ace:brain:state:<chatId>
+// Renderer subscreve via MCP redis em vez de polling IPC
+redis.publish(`ace:brain:state:${chatId}`, JSON.stringify({
+  state: brainMachine.current,
+  cycleId,
+  worktreeRole,
+  stepCount: trajectoryRecorder.stepCount,
+}));
+```
+
 ## Referências
 
 - Antigravity docs: `02-dag.md`, `03-brain.md`, `34-brain-execution-intelligence.md`
 - OneBrain: `src/pro/main/ipc/handlers/local_agent/local_agent_handler.ts:783`
+- [ADR-005](ADR-005-git-worktree-pipeline.md) — worktree lifecycle
+- [ADR-006](ADR-006-multimodel-orchestration.md) — papéis por modelo

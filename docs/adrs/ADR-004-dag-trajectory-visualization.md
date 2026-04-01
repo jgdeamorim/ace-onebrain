@@ -172,8 +172,33 @@ Este ADR depende de `TrajectoryRecorder` (ADR-001) estar implementado e populand
 
 ---
 
+## Atualização — 2026-04-01 (Worktrees como subgrafos)
+
+Com o pipeline multi-modelo (ADR-006) e worktrees (ADR-005), o DAG ganha uma nova dimensão visual:
+
+**Subgrafos por worktree:**
+```
+Ciclo 1743523200-42:
+  [planning]──────►[generation]──────►[validation]──────►[main]
+      │                  │                  │
+   Claude spec       GPT-4o code        Codex test
+   (azul escuro)    (azul claro)        (laranja)
+                                        score: 0.94 ✓
+```
+
+Nós coloridos por papel:
+- `planning` → roxo (Claude)
+- `generation` → azul (GPT-4o)  
+- `validation` → laranja (Codex)
+- `integration/main` → verde (merge aprovado)
+- `failed` → vermelho (descartado)
+
+Bordas entre worktrees indicam handoff de dados (spec → prompt → código → resultado).
+
 ## Referências
 
 - Antigravity docs: `02-dag.md`, `29-teiagravity-observability.md`
 - dagre-d3-es: https://github.com/niclas-g/dagre-d3-es
 - OneBrain: `src/components/chat/ChatHeader.tsx`, ADR-001 (TrajectoryRecorder)
+- [ADR-005](ADR-005-git-worktree-pipeline.md) — worktrees como subgrafos
+- [ADR-006](ADR-006-multimodel-orchestration.md) — papéis por modelo = cores no DAG
