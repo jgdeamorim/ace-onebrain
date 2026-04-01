@@ -64,8 +64,11 @@ export function NetworkStatusIndicator() {
             <div key={iface.name} className="flex items-center gap-1.5">
               <InterfaceIcon iface={iface} />
               <span className={iface.online ? "" : "text-muted-foreground"}>
-                {iface.name}
-                {iface.address ? ` — ${iface.address}` : " — offline"}
+                {iface.type === "wifi" ? "Wi-Fi" :
+                 iface.type === "usb" ? "USB Tethering" :
+                 iface.type === "bluetooth" ? "Bluetooth" :
+                 iface.name}
+                {!iface.online && " — offline"}
               </span>
             </div>
           ))}

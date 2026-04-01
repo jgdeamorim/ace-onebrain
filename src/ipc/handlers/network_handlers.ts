@@ -1,5 +1,4 @@
 import os from "node:os";
-import { net } from "electron";
 import { createTypedHandler } from "./base";
 import { systemContracts } from "../types/system";
 import type { NetworkInterface, NetworkStatus } from "../types/system";
@@ -39,7 +38,9 @@ export function registerNetworkHandlers() {
   createTypedHandler(systemContracts.getNetworkStatus, async () => {
     const interfaces = getNetworkInterfaces();
     const activeCount = interfaces.filter((i) => i.online).length;
-    const isOnline = net.isOnline();
+    // net.isOnline() is unreliable on Linux (returns true if any iface has IP,
+    // even without a working default route). Use activeCount as ground truth.
+    const isOnline = activeCount > 0;
 
     const status: NetworkStatus = {
       isOnline,
