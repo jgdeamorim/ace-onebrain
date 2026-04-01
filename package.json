@@ -38,6 +38,7 @@
     "test:watch": "cross-env NODE_OPTIONS=--no-deprecation VITE_CJS_IGNORE_WARNING=true vitest",
     "test:ui": "cross-env NODE_OPTIONS=--no-deprecation VITE_CJS_IGNORE_WARNING=true vitest --ui",
     "extract-codebase": "ts-node scripts/extract-codebase.ts",
+    "postinstall": "node -e \"const fs=require('fs'),p='node_modules/@brain-sh';if(!fs.existsSync(p+'/supabase-management-js')){fs.mkdirSync(p,{recursive:true});fs.symlinkSync(require('path').resolve('node_modules/@dyad-sh/supabase-management-js'),p+'/supabase-management-js');}\"",
     "init-precommit": "husky",
     "build": "npm run pre:e2e",
     "pre:e2e": "cross-env E2E_TEST_BUILD=true npm run package",
