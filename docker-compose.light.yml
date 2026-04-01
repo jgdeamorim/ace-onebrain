@@ -1,0 +1,87 @@
+version: "3.9"
+
+# OneBrain — Infrastructure Stack (Light)
+# Serviços de memória para o sistema multi-modelo do OneBrain.
+# Design: minimal footprint, volumes persistentes, portas locais only.
+#
+# Uso:
+#   docker compose -f docker-compose.light.yml up -d
+#   docker compose -f docker-compose.light.yml down
+#
+# MCP servers configurados em: .agents/mcp/mcp-config.json
+
+services:
+
+  # ─── Qdrant ────────────────────────────────────────────────────────────────
+  # Memória semântica: KIs, skills matching, diff semântico cross-session.
+  # Coleções: knowledge_items, skills_manifest, generation_history
+  onebrain-qdrant:
+    image: qdrant/qdrant:v1.9.2
+    container_name: onebrain-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"   # HTTP REST API (MCP + browser)
+      - "127.0.0.1:6334:6334"   # gRPC (opcional)
+    volumes:
+      - onebrain-qdrant-data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+      QDRANT__LOG_LEVEL: WARN
+    mem_limit: 512m
+    cpus: "0.5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ─── Redis ─────────────────────────────────────────────────────────────────
+  # Estado em tempo real: brain state pub/sub, worktree status, session cache.
+  # Keys: ace:worktree:*, ace:brain:state:*, ace:cache:prompt:*
+  onebrain-redis:
+    image: redis:7.2-alpine
+    container_name: onebrain-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - onebrain-redis-data:/data
+    command: >
+      redis-server
+      --save 60 1
+      --loglevel warning
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    mem_limit: 256m
+    cpus: "0.25"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  onebrain-qdrant-data:
+    name: onebrain-qdrant-data
+  onebrain-redis-data:
+    name: onebrain-redis-data
+
+# ─── Notas de uso ─────────────────────────────────────────────────────────────
+#
+# Verificar saúde:
+#   curl http://localhost:6333/healthz        # Qdrant
+#   docker exec onebrain-redis redis-cli ping # Redis
+#
+# Qdrant collections iniciais (rodar após up):
+#   POST http://localhost:6333/collections/knowledge_items
+#   POST http://localhost:6333/collections/skills_manifest
+#   POST http://localhost:6333/collections/generation_history
+#
+# Redis namespaces:
+#   ace:worktree:<cycleId>:*  → estado de worktrees por ciclo
+#   ace:brain:state:<chatId>  → brain state pub/sub
+#   ace:cache:prompt:<hash>   → cache de prompts idênticos (TTL 20min)
+#   ace:diff:score:<cycleId>  → score parcial por dimensão
+#
+# MCP config (para o Dyad):
+#   .agents/mcp/mcp-config.json → aponta para localhost:6333 e localhost:6379
