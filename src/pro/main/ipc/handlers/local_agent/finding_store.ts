@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readSettings } from "@/main/settings";
 import { getOpenAiApiKey } from "@/lib/schemas";
+import { INFRA } from "@/lib/infra_urls";
 import type {
   AdversarialFinding,
   FindingSeverity,
@@ -191,7 +192,7 @@ async function findDuplicate(
 async function getRedisClient() {
   try {
     const { createClient } = await import("redis");
-    const client = createClient({ url: "redis://127.0.0.1:6379" });
+    const client = createClient({ url: INFRA.redis.url });
     await client.connect();
     return client;
   } catch {

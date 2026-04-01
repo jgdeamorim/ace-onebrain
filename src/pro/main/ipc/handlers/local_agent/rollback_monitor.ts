@@ -17,6 +17,7 @@
 import log from "electron-log";
 import { spawn } from "node:child_process";
 import { recordRollback } from "./promotion_gate";
+import { INFRA } from "@/lib/infra_urls";
 
 const logger = log.scope("rollback_monitor");
 
@@ -92,7 +93,7 @@ async function checkTests(appPath: string): Promise<boolean> {
 async function checkErrorRate(): Promise<{ ok: boolean; rate: number }> {
   try {
     const { createClient } = await import("redis");
-    const client = createClient({ url: "redis://127.0.0.1:6379" });
+    const client = createClient({ url: INFRA.redis.url });
     await client.connect();
     const raw = await client.get(REDIS_ERROR_RATE_KEY);
     await client.disconnect();
@@ -128,7 +129,7 @@ async function publishAlert(
 ): Promise<void> {
   try {
     const { createClient } = await import("redis");
-    const client = createClient({ url: "redis://127.0.0.1:6379" });
+    const client = createClient({ url: INFRA.redis.url });
     await client.connect();
     await client.set(
       "ace:alerts:rollback",

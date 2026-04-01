@@ -32,6 +32,7 @@ import {
   stopAllAppsSync,
   stopAppGarbageCollection,
 } from "./ipc/utils/process_manager";
+import { DockerCoordinator } from "./main/services/docker_coordinator";
 import { cleanupOldAiMessagesJson } from "./pro/main/ipc/handlers/local_agent/ai_messages_cleanup";
 import { startOAuthHealthCheck } from "./pro/main/ipc/handlers/local_agent/oauth_session_checker";
 import { cleanupOldMediaFiles } from "./ipc/utils/media_cleanup";
@@ -98,6 +99,21 @@ export async function onReady() {
     logger.error("Error initializing backup manager", e);
   }
   initializeDatabase();
+
+  // ─── Local Infrastructure (Qdrant + Redis + MongoDB) ──────────────────────────
+  // Fire-and-forget: não bloqueia a janela de abrir.
+  // Containers usam restart: unless-stopped → hot-start entre sessões.
+  {
+    const docker = new DockerCoordinator(app.getAppPath());
+    const permission = await docker.checkDockerPermission();
+    if (!permission.ok) {
+      logger.warn("Docker permission issue:", permission.fix);
+    } else {
+      docker
+        .ensureRunning()
+        .catch((err) => logger.warn("Local infra startup:", err));
+    }
+  }
 
   // Cleanup old ai_messages_json entries to prevent database bloat
   cleanupOldAiMessagesJson();

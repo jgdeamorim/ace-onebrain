@@ -372,6 +372,26 @@ const BaseUserSettingsFields = {
   oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),
   enableSelectAppFromHomeChatInput: z.boolean().optional(),
+
+  // ─── Local Infrastructure (Docker containers gerenciados pelo Electron) ───────
+  localInfra: z
+    .object({
+      qdrantUrl: z.string().optional(), // default: http://127.0.0.1:6333
+      redisUrl: z.string().optional(),  // default: redis://127.0.0.1:6380
+      mongoUrl: z.string().optional(),  // default: mongodb://127.0.0.1:27018/onebrain
+    })
+    .optional(),
+  remoteConnections: z
+    .array(
+      z.object({
+        name: z.string(),
+        qdrantUrl: z.string().optional(),
+        redisUrl: z.string().optional(),
+        mongoUrl: z.string().optional(),
+        syncEnabled: z.boolean(),
+      }),
+    )
+    .optional(),
 };
 
 /**

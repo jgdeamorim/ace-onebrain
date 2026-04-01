@@ -18,6 +18,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { type CodeEntity, classifyEntityDomain, type EntityDomain } from "./code_entity_indexer";
+import { INFRA } from "@/lib/infra_urls";
 
 const logger = log.scope("gap_detector");
 
@@ -220,7 +221,7 @@ async function writeGapSnapshot(appPath: string, snapshot: GapSnapshot): Promise
   try {
     // Use ioredis/redis if available, otherwise write to .brain/
     const { createClient } = await import("redis");
-    const client = createClient({ url: "redis://127.0.0.1:6379" });
+    const client = createClient({ url: INFRA.redis.url });
     await client.connect();
     await client.set(REDIS_GAPS_KEY, json);
     await client.set(REDIS_GAPS_STATS_KEY, JSON.stringify(snapshot.stats));
@@ -491,7 +492,7 @@ export async function readGapSnapshot(appPath: string): Promise<GapSnapshot | nu
   // Try Redis first
   try {
     const { createClient } = await import("redis");
-    const client = createClient({ url: "redis://127.0.0.1:6379" });
+    const client = createClient({ url: INFRA.redis.url });
     await client.connect();
     const json = await client.get(REDIS_GAPS_KEY);
     await client.disconnect();
