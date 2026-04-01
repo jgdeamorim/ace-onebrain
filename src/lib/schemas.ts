@@ -361,6 +361,7 @@ const BaseUserSettingsFields = {
   enableCodeEntityIndexer: z.boolean().optional(),
   enableGapDetector: z.boolean().optional(),
   enableM47Review: z.boolean().optional(),
+  defaultModelTier: z.enum(["normal", "medium", "expert"]).optional(),
   enableAutoPromotion: z.boolean().optional(),
   enableGitHubManager: z.boolean().optional(),
   promotionCooldownHours: z.number().optional(),
