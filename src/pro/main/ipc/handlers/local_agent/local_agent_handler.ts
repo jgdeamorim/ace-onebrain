@@ -82,6 +82,8 @@ import {
 import { getPostCompactionMessages } from "@/ipc/handlers/compaction/compaction_utils";
 import { DEFAULT_MAX_TOOL_CALL_STEPS } from "@/constants/settings_constants";
 import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
+import { BrainStateMachine } from "./brain_state_machine";
+import { TrajectoryRecorder } from "./trajectory_recorder";
 
 const logger = log.scope("local_agent_handler");
 const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
@@ -290,6 +292,15 @@ export async function handleLocalAgentStream(
   const settings = readSettings();
   const maxToolCallSteps =
     settings.maxToolCallSteps ?? DEFAULT_MAX_TOOL_CALL_STEPS;
+
+  // Brain State Machine (ADR-001) — feature-flagged: opt-out via enableBrainTracking: false
+  const brainTrackingEnabled = settings.enableBrainTracking !== false;
+  const brain = brainTrackingEnabled
+    ? new BrainStateMachine(event.sender, req.chatId, dyadRequestId)
+    : null;
+  // TrajectoryRecorder initialized after appPath is resolved below (needs chat.app.path)
+  let trajectory: TrajectoryRecorder | null = null;
+
   let fullResponse = "";
   let streamingPreview = ""; // Temporary preview for current tool, not persisted
   let activeRetryReplayEvents: RetryReplayEvent[] | null = null;
@@ -361,6 +372,11 @@ export async function handleLocalAgentStream(
   }
 
   const appPath = getDyadAppPath(chat.app.path);
+
+  // TrajectoryRecorder: initialize now that appPath is available (ADR-001)
+  if (brainTrackingEnabled) {
+    trajectory = new TrajectoryRecorder(req.chatId, dyadRequestId, appPath);
+  }
 
   const maybePerformPendingCompaction = async (options?: {
     showOnTopOfCurrentResponse?: boolean;
@@ -635,6 +651,9 @@ export async function handleLocalAgentStream(
       ];
     }
 
+    // Brain: transition to PLANNING at loop entry (ADR-001)
+    brain?.transitionTo("PLANNING");
+
     while (!abortController.signal.aborted) {
       // Reset mid-turn compaction state at the start of each pass.
       // These flags track compaction within a single pass and must not persist
@@ -823,6 +842,19 @@ export async function handleLocalAgentStream(
                 !compactionFailedMidTurn
               ) {
                 compactBeforeNextStep = true;
+              }
+
+              // Brain State Machine: record step completion (ADR-001)
+              if (brain && trajectory) {
+                const toolName = step.toolCalls[0]?.toolName ?? "response";
+                brain.transitionTo("CASCADE_STEP_COMPLETED", { toolName });
+                trajectory.recordStep(
+                  toolName,
+                  step.toolCalls[0]?.input ?? null,
+                  step.toolResults?.[0]?.output ?? null,
+                  "success",
+                );
+                brain.transitionTo("EXECUTION", { toolName });
               }
             },
             onFinish: async (response) => {
@@ -1270,12 +1302,21 @@ export async function handleLocalAgentStream(
       chatSummary: ctx.chatSummary,
     } satisfies ChatResponseEnd);
 
+    // Brain: finalize (ADR-001)
+    brain?.transitionTo("DONE");
+    brain?.dispose();
+    trajectory?.release("done");
+
     return true; // Success
   } catch (error) {
     // Clean up any pending consent/questionnaire requests for this chat to prevent
     // stale UI banners and orphaned promises
     clearPendingConsentsForChat(req.chatId);
     clearPendingQuestionnairesForChat(req.chatId);
+
+    // Brain: cleanup on error/cancel (ADR-001)
+    brain?.dispose();
+    trajectory?.release(abortController.signal.aborted ? "aborted" : "error");
 
     if (abortController.signal.aborted) {
       // Handle cancellation

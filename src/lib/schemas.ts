@@ -352,6 +352,13 @@ const BaseUserSettingsFields = {
     .optional(),
   hideLocalAgentNewChatToast: z.boolean().optional(),
   enableContextCompaction: z.boolean().optional(),
+  enableBrainTracking: z.boolean().optional(),
+  enableWorktrees: z.boolean().optional(),
+  enableSkills: z.boolean().optional(),
+  enableKnowledgeItems: z.boolean().optional(),
+  enableOODA: z.boolean().optional(),
+  dailyBudgetUSD: z.number().optional(),
+  oodaMaxRetries: z.number().optional(),
   skipNotificationBanner: z.boolean().optional(),
   enableSelectAppFromHomeChatInput: z.boolean().optional(),
 };

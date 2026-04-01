@@ -27,6 +27,7 @@ import {
   agentTodosByChatIdAtom,
 } from "./atoms/chatAtoms";
 import { pendingQuestionnaireAtom } from "./atoms/planAtoms";
+import { brainStateByChatIdAtom } from "./atoms/brainAtoms";
 import { queryKeys } from "./lib/queryKeys";
 import {
   createExceptionFromTelemetry,
@@ -175,6 +176,7 @@ function App() {
   const setPendingAgentConsents = useSetAtom(pendingAgentConsentsAtom);
   const setPendingQuestionnaire = useSetAtom(pendingQuestionnaireAtom);
   const setAgentTodosByChatId = useSetAtom(agentTodosByChatIdAtom);
+  const setBrainStateByChatId = useSetAtom(brainStateByChatIdAtom);
 
   // Agent todos updates
   useEffect(() => {
@@ -199,6 +201,18 @@ function App() {
     });
     return () => unsubscribe();
   }, [setAgentTodosByChatId]);
+
+  // Brain state updates — drives BrainStateIndicator per chat
+  useEffect(() => {
+    const unsubscribe = ipc.events.agent.onBrainStateUpdate((payload) => {
+      setBrainStateByChatId((prev) => {
+        const next = new Map(prev);
+        next.set(payload.chatId, payload);
+        return next;
+      });
+    });
+    return () => unsubscribe();
+  }, [setBrainStateByChatId]);
 
   useEffect(() => {
     const unsubscribe = ipc.events.agent.onConsentRequest((payload) => {
