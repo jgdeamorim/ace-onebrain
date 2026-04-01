@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "onebrain-qdrant": {
+      "command": "npx",
+      "args": ["-y", "@qdrant/mcp-server-qdrant"],
+      "env": {
+        "QDRANT_URL": "http://localhost:6333",
+        "QDRANT_API_KEY": ""
+      },
+      "description": "Semantic memory — knowledge_items, skills_manifest, generation_history"
+    },
+    "onebrain-redis": {
+      "command": "npx",
+      "args": ["-y", "mcp-redis"],
+      "env": {
+        "REDIS_URL": "redis://localhost:6379"
+      },
+      "description": "Real-time state — brain state pub/sub, worktree status, budget tracking"
+    }
+  }
+}
