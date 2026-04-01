@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 
 WORKDIR /app
 
-# Daemon bundle pré-compilado no host (esbuild, ~14MB)
+# Rebuild better-sqlite3 para o Node do host antes do COPY
+# npm rebuild better-sqlite3 garante binário compatível
 COPY dist/daemon.js ./dist/
 
 # Módulos externos necessários em runtime (copiados do host — mesma glibc bookworm)

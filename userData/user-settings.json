@@ -4,7 +4,12 @@
     "provider": "auto"
   },
   "providerSettings": {
-    "openai": {}
+    "openai": {
+      "apiKey": {
+        "value": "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",
+        "encryptionType": "plaintext"
+      }
+    }
   },
   "telemetryConsent": "opted_in",
   "telemetryUserId": "00cd34c7-5771-4aed-a4c0-270e7e6b7bd4",

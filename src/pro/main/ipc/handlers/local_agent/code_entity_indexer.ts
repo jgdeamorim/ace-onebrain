@@ -757,16 +757,19 @@ export async function indexCodeEntities(appPath: string): Promise<number> {
     }
   }
 
-  // Cleanup orphan entities from previous headSha (F02)
-  try {
-    await qdrant("POST", `/collections/${ENTITIES_COLLECTION}/points/delete`, {
-      filter: {
-        must_not: [{ key: "headSha", match: { value: headSha } }],
-      },
-    });
-    logger.info(`entity_indexer: cleaned orphan entities (headSha != ${headSha.slice(0, 8)})`);
-  } catch (err) {
-    logger.warn("entity_indexer: orphan cleanup failed (non-fatal):", err);
+  // Cleanup orphan entities: only purge old headSha when this was a FULL reindex
+  // (all files scanned). Incremental runs skip cleanup to avoid M47 amnesia race.
+  if (changedFiles.length >= Object.keys(newHashes).length * 0.8) {
+    try {
+      await qdrant("POST", `/collections/${ENTITIES_COLLECTION}/points/delete`, {
+        filter: {
+          must_not: [{ key: "headSha", match: { value: headSha } }],
+        },
+      });
+      logger.info(`entity_indexer: cleaned orphan entities (headSha != ${headSha.slice(0, 8)})`);
+    } catch (err) {
+      logger.warn("entity_indexer: orphan cleanup failed (non-fatal):", err);
+    }
   }
 
   // Persist state

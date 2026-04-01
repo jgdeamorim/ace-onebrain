@@ -558,7 +558,7 @@
     "src/pro/main/ipc/handlers/local_agent/brain_state_machine.ts": "8fb868271902db6c6760ba43fa6c5a6a",
     "src/pro/main/ipc/handlers/local_agent/budget_guard.ts": "2079bedc4fa28b28dfe32f26caa7004f",
     "src/pro/main/ipc/handlers/local_agent/ci_gate.ts": "6e871a31ff6ed78be5e7d890f29c8312",
-    "src/pro/main/ipc/handlers/local_agent/code_entity_indexer.ts": "56857be8d2e901007f842a25ca189e04",
+    "src/pro/main/ipc/handlers/local_agent/code_entity_indexer.ts": "c90f6d2915654691d791cc4f45b776ba",
     "src/pro/main/ipc/handlers/local_agent/commit_indexer.ts": "bb632eeb60ae02abfd61522bf58d9254",
     "src/pro/main/ipc/handlers/local_agent/commit_scorer.ts": "fccde8198a88588aba8510f719e670c4",
     "src/pro/main/ipc/handlers/local_agent/diff_score_engine.ts": "3bced4a810cc40f78721e8200ef5fc66",
@@ -671,5 +671,5 @@
     "src/utils/style-utils.ts": "1338cfb74f0a800dcfe442f62929c480",
     "src/utils/text_normalization.ts": "1d5f246072d5616f1034f35df28d9b25"
   },
-  "lastHeadSha": "c612db85246991f7271e9c6d6a674a09f4c41971"
+  "lastHeadSha": "e245b2ed2d781d24cf8a948bae8eca033581a76c"
 }
