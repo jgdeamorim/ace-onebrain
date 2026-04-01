@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+out/
+.vite/
+.cache/
+
+# Electron build artifacts
+out-darwin/
+out-linux/
+out-win32/
+
+# Forge / Maker outputs
+makers/
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# SQLite (runtime databases — not committed)
+*.db
+*.sqlite
+*.sqlite3
+
+# Dyad runtime data (user-specific)
+.dyad/
+
+# Large binary assets (keep only source assets)
+*.icns
+*.ico
+!assets/icon/logo.icns
+!assets/icon/logo.ico
