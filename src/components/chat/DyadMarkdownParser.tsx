@@ -42,6 +42,8 @@ import { DyadWritePlan } from "./DyadWritePlan";
 import { DyadExitPlan } from "./DyadExitPlan";
 import { DyadQuestionnaire } from "./DyadQuestionnaire";
 import { DyadStepLimit } from "./DyadStepLimit";
+import { DyadSkillLoaded } from "./DyadSkillLoaded";
+import { DyadKiCreated, DyadKiRetrieved } from "./DyadKnowledgeItem";
 import { mapActionToButton } from "./ChatInput";
 import { SuggestedAction } from "@/lib/schemas";
 import { FixAllErrorsButton } from "./FixAllErrorsButton";
@@ -87,6 +89,11 @@ const DYAD_CUSTOM_TAGS = [
   "dyad-questionnaire",
   // Step limit notification
   "dyad-step-limit",
+  // ADR-002: Skills
+  "dyad-skill-loaded",
+  // ADR-003: Knowledge Items
+  "dyad-ki-created",
+  "dyad-ki-retrieved",
 ];
 
 interface DyadMarkdownParserProps {
@@ -835,6 +842,48 @@ function renderCustomTag(
         >
           {content}
         </DyadStepLimit>
+      );
+
+    case "dyad-skill-loaded":
+      return (
+        <DyadSkillLoaded
+          node={{
+            properties: {
+              name: attributes.name || "",
+              status: attributes.status || "loaded",
+            },
+          }}
+        >
+          {content}
+        </DyadSkillLoaded>
+      );
+
+    case "dyad-ki-created":
+      return (
+        <DyadKiCreated
+          node={{
+            properties: {
+              id: attributes.id || "",
+              title: attributes.title || "",
+              status: attributes.status || "saved",
+            },
+          }}
+        />
+      );
+
+    case "dyad-ki-retrieved":
+      return (
+        <DyadKiRetrieved
+          node={{
+            properties: {
+              query: attributes.query || "",
+              count: attributes.count || "0",
+              status: attributes.status || "done",
+            },
+          }}
+        >
+          {content}
+        </DyadKiRetrieved>
       );
 
     default:

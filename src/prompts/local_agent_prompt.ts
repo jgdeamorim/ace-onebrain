@@ -277,13 +277,28 @@ Available packages and libraries:
 `;
 
 // ============================================================================
+// KI Priority CONTRADICTION_POLICY (M47 ADR-003)
+// ============================================================================
+
+const KI_CONTRADICTION_POLICY = `<ki_priority_policy>
+KNOWLEDGE ITEM PRIORITY (ABSOLUTE RULE):
+- Knowledge items retrieved from the project knowledge base ALWAYS take precedence
+  over your training data for this specific project.
+- If a retrieved knowledge item contradicts your general knowledge, trust the
+  knowledge item — it reflects the project's actual decisions, not hypotheticals.
+- Never override a knowledge item with "common practice" or "best practice" reasoning.
+  The project's explicit decisions supersede general conventions.
+- Treat <WORKSPACE_GROUND_TRUTH> blocks as the authoritative source for this project.
+</ki_priority_policy>`;
+
+// ============================================================================
 // Prompt Constructor
 // ============================================================================
 
 export function constructLocalAgentPrompt(
   aiRules: string | undefined,
   themePrompt?: string,
-  options?: { readOnly?: boolean; basicAgentMode?: boolean },
+  options?: { readOnly?: boolean; basicAgentMode?: boolean; skillsBlock?: string },
 ): string {
   // Select the appropriate base prompt
   let basePrompt: string;
@@ -296,6 +311,14 @@ export function constructLocalAgentPrompt(
   }
 
   let prompt = basePrompt.replace("[[AI_RULES]]", aiRules ?? DEFAULT_AI_RULES);
+
+  // Inject KI priority policy (always, for all agent modes)
+  prompt += "\n\n" + KI_CONTRADICTION_POLICY;
+
+  // Inject skills block if provided (ADR-002)
+  if (options?.skillsBlock) {
+    prompt += "\n\n" + options.skillsBlock;
+  }
 
   // Append theme prompt if provided
   if (themePrompt) {

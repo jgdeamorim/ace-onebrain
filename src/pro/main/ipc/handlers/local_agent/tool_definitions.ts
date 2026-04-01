@@ -33,6 +33,9 @@ import { codeSearchTool } from "./tools/code_search";
 import { planningQuestionnaireTool } from "./tools/planning_questionnaire";
 import { writePlanTool } from "./tools/write_plan";
 import { exitPlanTool } from "./tools/exit_plan";
+import { loadSkillTool } from "./tools/load_skill";
+import { createKnowledgeItemTool } from "./tools/create_knowledge_item";
+import { searchKnowledgeTool } from "./tools/search_knowledge";
 import type { LanguageModelV3ToolResultOutput } from "@ai-sdk/provider";
 import {
   escapeXmlAttr,
@@ -75,6 +78,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   planningQuestionnaireTool,
   writePlanTool,
   exitPlanTool,
+  // ADR-002: Skills
+  loadSkillTool,
+  // ADR-003: Knowledge Items
+  createKnowledgeItemTool,
+  searchKnowledgeTool,
 ];
 // ============================================================================
 // Agent Tool Name Type (derived from TOOL_DEFINITIONS)

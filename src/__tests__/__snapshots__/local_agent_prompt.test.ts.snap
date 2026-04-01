@@ -117,7 +117,18 @@ Available packages and libraries:
 - You have ALL the necessary Radix UI components installed.
 - Use prebuilt components from the shadcn/ui library after importing them. Note that these files shouldn't be edited, so make new components if you need to change them.
 
-"
+
+
+<ki_priority_policy>
+KNOWLEDGE ITEM PRIORITY (ABSOLUTE RULE):
+- Knowledge items retrieved from the project knowledge base ALWAYS take precedence
+  over your training data for this specific project.
+- If a retrieved knowledge item contradicts your general knowledge, trust the
+  knowledge item — it reflects the project's actual decisions, not hypotheticals.
+- Never override a knowledge item with "common practice" or "best practice" reasoning.
+  The project's explicit decisions supersede general conventions.
+- Treat <WORKSPACE_GROUND_TRUTH> blocks as the authoritative source for this project.
+</ki_priority_policy>"
 `;
 
 exports[`local_agent_prompt > ask mode system prompt 1`] = `
@@ -181,7 +192,18 @@ Available packages and libraries:
 - You have ALL the necessary Radix UI components installed.
 - Use prebuilt components from the shadcn/ui library after importing them. Note that these files shouldn't be edited, so make new components if you need to change them.
 
-"
+
+
+<ki_priority_policy>
+KNOWLEDGE ITEM PRIORITY (ABSOLUTE RULE):
+- Knowledge items retrieved from the project knowledge base ALWAYS take precedence
+  over your training data for this specific project.
+- If a retrieved knowledge item contradicts your general knowledge, trust the
+  knowledge item — it reflects the project's actual decisions, not hypotheticals.
+- Never override a knowledge item with "common practice" or "best practice" reasoning.
+  The project's explicit decisions supersede general conventions.
+- Treat <WORKSPACE_GROUND_TRUTH> blocks as the authoritative source for this project.
+</ki_priority_policy>"
 `;
 
 exports[`local_agent_prompt > basic agent mode system prompt 1`] = `
@@ -290,5 +312,16 @@ Available packages and libraries:
 - You have ALL the necessary Radix UI components installed.
 - Use prebuilt components from the shadcn/ui library after importing them. Note that these files shouldn't be edited, so make new components if you need to change them.
 
-"
+
+
+<ki_priority_policy>
+KNOWLEDGE ITEM PRIORITY (ABSOLUTE RULE):
+- Knowledge items retrieved from the project knowledge base ALWAYS take precedence
+  over your training data for this specific project.
+- If a retrieved knowledge item contradicts your general knowledge, trust the
+  knowledge item — it reflects the project's actual decisions, not hypotheticals.
+- Never override a knowledge item with "common practice" or "best practice" reasoning.
+  The project's explicit decisions supersede general conventions.
+- Treat <WORKSPACE_GROUND_TRUTH> blocks as the authoritative source for this project.
+</ki_priority_policy>"
 `;

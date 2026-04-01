@@ -85,6 +85,17 @@ import { DyadError, DyadErrorKind } from "@/errors/dyad_error";
 import { BrainStateMachine } from "./brain_state_machine";
 import { TrajectoryRecorder } from "./trajectory_recorder";
 import { BudgetGuard } from "./budget_guard";
+import {
+  loadSkillManifest,
+  getStaticSkills,
+  matchSkillsForIntent,
+  getContextBudgetChars,
+  buildSkillsBlock,
+} from "@/ipc/utils/skills_loader";
+import {
+  searchKnowledgeItems,
+  buildKnowledgeContextBlock,
+} from "@/ipc/utils/knowledge_store";
 
 const logger = log.scope("local_agent_handler");
 const PLANNING_QUESTIONNAIRE_TOOL_NAME = "planning_questionnaire";
@@ -383,6 +394,27 @@ export async function handleLocalAgentStream(
     trajectory = new TrajectoryRecorder(req.chatId, dyadRequestId, appPath);
   }
 
+  // ── ADR-002: Skills injection ────────────────────────────────────────────
+  // Build effective system prompt with skills block appended (if enabled).
+  // Skills are loaded from .agents/skills/ and filtered by intent (fuse.js).
+  let effectiveSystemPrompt = systemPrompt;
+  if (!readOnly && !planModeOnly && settings.enableSkills !== false) {
+    try {
+      const manifest = loadSkillManifest(appPath);
+      if (manifest.skills.length > 0) {
+        const budgetChars = getContextBudgetChars(settings.selectedModel?.name ?? "claude-sonnet-4-6");
+        const staticSkills = getStaticSkills(manifest);
+        const matchedSkills = matchSkillsForIntent(manifest, req.prompt);
+        const skillsBlock = buildSkillsBlock(staticSkills, matchedSkills, budgetChars);
+        if (skillsBlock) {
+          effectiveSystemPrompt = systemPrompt + "\n\n" + skillsBlock;
+        }
+      }
+    } catch (err) {
+      logger.warn("Skills injection failed (non-fatal):", err);
+    }
+  }
+
   const maybePerformPendingCompaction = async (options?: {
     showOnTopOfCurrentResponse?: boolean;
     force?: boolean;
@@ -656,6 +688,32 @@ export async function handleLocalAgentStream(
       ];
     }
 
+    // ── ADR-003: Knowledge Items injection ──────────────────────────────────
+    // Inject top-3 relevant KIs as a synthetic user message immediately before
+    // the current user message (M47: Positional Anchoring — WORKSPACE_GROUND_TRUTH).
+    if (!messageOverride && !readOnly && !planModeOnly && settings.enableKnowledgeItems !== false) {
+      try {
+        const budgetChars = getContextBudgetChars(settings.selectedModel?.name ?? "claude-sonnet-4-6");
+        const kiResults = searchKnowledgeItems(appPath, String(chat.app.id), req.prompt);
+        const kiBlock = buildKnowledgeContextBlock(kiResults, budgetChars);
+        if (kiBlock) {
+          const kiMessage: ModelMessage = {
+            role: "user",
+            content: [{ type: "text", text: kiBlock }],
+          };
+          // Insert before the last message (user's current request)
+          const insertIndex = Math.max(0, currentMessageHistory.length - 1);
+          currentMessageHistory = [
+            ...currentMessageHistory.slice(0, insertIndex),
+            kiMessage,
+            ...currentMessageHistory.slice(insertIndex),
+          ];
+        }
+      } catch (err) {
+        logger.warn("KI injection failed (non-fatal):", err);
+      }
+    }
+
     while (!abortController.signal.aborted) {
       // Brain: re-enter PLANNING at each pass (M47: agent must re-evaluate, not execute blindly)
       brain?.transitionTo("PLANNING");
@@ -731,7 +789,7 @@ export async function handleLocalAgentStream(
             maxOutputTokens,
             temperature,
             maxRetries: 2,
-            system: systemPrompt,
+            system: effectiveSystemPrompt,
             messages: attemptMessages,
             tools: allTools,
             stopWhen: [
