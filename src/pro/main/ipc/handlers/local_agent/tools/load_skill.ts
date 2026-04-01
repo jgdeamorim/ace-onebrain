@@ -2,6 +2,21 @@ import { z } from "zod";
 import type { ToolDefinition } from "./types";
 import { loadSkillManifest } from "@/ipc/utils/skills_loader";
 
+/**
+ * Sprint 7 P1: tool output cap.
+ * Structured data (JSON/YAML/XML) is DISCARDED entirely when over limit —
+ * truncating structured data creates malformed fragments the LLM tries to
+ * "complete", causing hallucination (M47 finding).
+ * Prose content uses middle-truncation instead.
+ */
+const MAX_TOOL_OUTPUT_CHARS = 10_000;
+const STRUCTURED_PREFIXES = ["{", "[", "---", "<?xml"] as const;
+
+function isStructured(s: string): boolean {
+  const t = s.trimStart();
+  return STRUCTURED_PREFIXES.some((p) => t.startsWith(p));
+}
+
 export const loadSkillTool: ToolDefinition<{ skillName: string }> = {
   name: "load_skill",
   description:
@@ -19,6 +34,19 @@ export const loadSkillTool: ToolDefinition<{ skillName: string }> = {
 
     if (!skill) {
       return `<dyad-skill-loaded name="${skillName}" status="not-found">Skill "${skillName}" not found in manifest.</dyad-skill-loaded>`;
+    }
+
+    if (skill.content.length > MAX_TOOL_OUTPUT_CHARS) {
+      if (isStructured(skill.content)) {
+        return `[ERROR: Skill "${skillName}" content exceeded ${MAX_TOOL_OUTPUT_CHARS} chars. Data discarded to prevent malformed structure. Split skill into smaller units.]`;
+      }
+      // Prose: middle-truncation preserves beginning and end context
+      const half = Math.floor(MAX_TOOL_OUTPUT_CHARS / 2);
+      const truncated =
+        skill.content.slice(0, half) +
+        "\n…[middle-truncated]…\n" +
+        skill.content.slice(-half);
+      return `<dyad-skill-loaded name="${skillName}" status="loaded">\n${truncated}\n</dyad-skill-loaded>`;
     }
 
     return `<dyad-skill-loaded name="${skillName}" status="loaded">\n${skill.content}\n</dyad-skill-loaded>`;

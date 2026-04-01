@@ -83,6 +83,18 @@ export function getProviderOptions({
     } satisfies GoogleGenerativeAIProviderOptions;
   }
 
+  // Sprint 7 P0: Anthropic prompt cache breakpoint.
+  // Marks the system prompt as cacheable (ephemeral — 5-min TTL).
+  // Only truly static content qualifies: KI_CONTRADICTION_POLICY and base
+  // instructions. Variable blocks (skills, file snapshots) are injected as
+  // messages, not system, so they do not pollute the cache key.
+  // Cache hit ratio is already logged via cachedInputTokens in local_agent_handler.ts.
+  if (builtinProviderId === "anthropic") {
+    providerOptions.anthropic = {
+      cacheControl: { type: "ephemeral" },
+    };
+  }
+
   return providerOptions;
 }
 

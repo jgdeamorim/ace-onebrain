@@ -293,6 +293,18 @@ export class OODAEngine {
     const orchestratorModel = modelRouter.getModelForRole("orchestrator");
     const { modelClient } = await getModelClient(orchestratorModel, settings);
 
+    // Sprint 7 P2: static/dynamic split for Anthropic prompt caching.
+    // systemPrompt contains only static instructions (rules + TaskSpec template).
+    // Dynamic snapshot is passed as the user message — cache key stays stable.
+    const oodaProviderOptions =
+      modelClient.builtinProviderId === "anthropic"
+        ? {
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" as const } },
+            },
+          }
+        : {};
+
     let result: string;
     try {
       const response = await generateText({
@@ -301,6 +313,7 @@ export class OODAEngine {
         prompt: userMessage,
         maxOutputTokens: MAX_ORIENT_TOKENS,
         abortSignal,
+        ...oodaProviderOptions,
       });
       result = response.text.trim();
       modelRouter.recordSuccess("orchestrator");
