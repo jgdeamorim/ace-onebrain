@@ -39,7 +39,7 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "prompts:list": [],
   "mcp:list-servers": [],
   "mcp:list-tools": [],
-  "mcp:get-tool-consents": {},
+  "mcp:get-tool-consents": [],
   "get-network-status": { online: true },
   "get-system-platform": "linux",
   "get-node-path": "",
