@@ -1,4 +1,5 @@
 mod commands;
+mod ace_client;
 
 use tauri::Manager;
 use std::sync::{Arc, Mutex};
@@ -218,6 +219,11 @@ pub fn run() {
             commands::git_branches,
             commands::get_platform,
             commands::get_home_dir,
+            ace_client::ace_health,
+            ace_client::ace_dashboard,
+            ace_client::ace_usage,
+            ace_client::ace_chat,
+            ace_client::ace_openai,
         ])
         .setup(|app| {
             start_debug_bridge(app.handle().clone());
