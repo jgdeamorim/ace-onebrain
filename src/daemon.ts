@@ -64,7 +64,7 @@ function injectEnvApiKeys() {
     ) {
       settings.providerSettings = settings.providerSettings ?? {};
       settings.providerSettings.openai = {
-        ...(settings.providerSettings.openai ?? {}),
+        ...settings.providerSettings.openai,
         apiKey: {
           value: process.env.ONEBRAIN_OPENAI_KEY,
           encryptionType: "plaintext",
@@ -80,7 +80,7 @@ function injectEnvApiKeys() {
     ) {
       settings.providerSettings = settings.providerSettings ?? {};
       settings.providerSettings.anthropic = {
-        ...(settings.providerSettings.anthropic ?? {}),
+        ...settings.providerSettings.anthropic,
         apiKey: {
           value: process.env.ONEBRAIN_ANTHROPIC_KEY,
           encryptionType: "plaintext",
