@@ -10,9 +10,11 @@ import { libraryRoute } from "./routes/library";
 import { themesRoute } from "./routes/themes";
 import { promptsRoute } from "./routes/prompts";
 import { mediaRoute } from "./routes/media";
+import { aceRoute } from "./routes/ace";
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  aceRoute,
   hubRoute,
   libraryRoute,
   themesRoute,
