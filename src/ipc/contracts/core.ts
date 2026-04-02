@@ -25,7 +25,7 @@ const STUB_RESPONSES: Record<string, unknown> = {
   },
   "get-env-vars": {},
   "does-release-note-exist": false,
-  "nodejs-status": { installed: true, version: "v24.0.0", path: "/usr/bin/node" },
+  "nodejs-status": { installed: false, version: "unknown", path: "" },
   "get-user-budget": { used: 0, limit: 999999, remaining: 999999 },
   "free-agent-quota:get-status": { used: 0, limit: 999999 },
   "get-language-model-providers": [],
@@ -42,7 +42,7 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "mcp:get-tool-consents": {},
   "get-network-status": { online: true },
   "get-system-platform": "linux",
-  "get-node-path": "/usr/bin/node",
+  "get-node-path": "",
   "get-custom-apps-folder": null,
   "local-models:list-ollama": [],
   "local-models:list-lmstudio": [],
@@ -61,26 +61,58 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "add-log": null,
 };
 
-/** Track which channels have been called (for debugging via bridge) */
+/** Track calls + deduplicate stub warnings */
 const _calledChannels: string[] = [];
+const _stubbedOnce = new Set<string>();
+const _stubsDisabled = typeof window !== "undefined"
+  && new URLSearchParams(window.location.search).has("disable-stubs");
+
 if (typeof window !== "undefined") {
   (window as any).__ob_ipc_calls = _calledChannels;
+  (window as any).__ob_stub_count = Object.keys(STUB_RESPONSES).length;
+  (window as any).__ob_stubs_disabled = _stubsDisabled;
 }
 
 /**
- * Safe invoke — calls Tauri command, falls back to stub response on error.
+ * Check if a Tauri invoke error means "command not found" vs actual failure.
+ */
+function isCommandNotFound(err: unknown): boolean {
+  const msg = String(err).toLowerCase();
+  return msg.includes("not found") || msg.includes("did not match")
+    || msg.includes("not registered") || msg.includes("unknown command");
+}
+
+/**
+ * Safe invoke — calls Tauri command, falls back to stub ONLY if command not found.
+ * Real execution errors in Rust are propagated (fail-fast).
  */
 async function safeInvoke(channel: string, input: unknown): Promise<unknown> {
   _calledChannels.push(channel);
   try {
     return await invoke(channel, { input });
-  } catch {
-    if (channel in STUB_RESPONSES) {
-      console.warn(`[IPC stub] ${channel} → mock response (not yet implemented in Rust)`);
-      return STUB_RESPONSES[channel];
+  } catch (err) {
+    // If stubs disabled, always propagate
+    if (_stubsDisabled) {
+      console.error(`[IPC REAL] ${channel} failed:`, err);
+      throw err;
     }
-    console.error(`[IPC NOT IMPLEMENTED] ${channel} → no stub exists, returning null`);
-    return null;
+
+    // Only use stub if the command doesn't exist in Rust yet
+    if (isCommandNotFound(err)) {
+      if (channel in STUB_RESPONSES) {
+        if (!_stubbedOnce.has(channel)) {
+          console.warn(`[IPC stub] ${channel} → mock (not yet in Rust)`);
+          _stubbedOnce.add(channel);
+        }
+        return STUB_RESPONSES[channel];
+      }
+      console.error(`[IPC NOT IMPLEMENTED] ${channel} → no stub, returning null`);
+      return null;
+    }
+
+    // Real error from an implemented Rust command — propagate!
+    console.error(`[IPC ERROR] ${channel} failed in Rust:`, err);
+    throw err;
   }
 }
 
