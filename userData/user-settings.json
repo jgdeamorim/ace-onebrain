@@ -9,6 +9,16 @@
         "value": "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",
         "encryptionType": "plaintext"
       }
+    },
+    "anthropic": {
+      "apiKey": {
+        "value": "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",
+        "encryptionType": "plaintext"
+      }
+    },
+    "claude-oauth": {
+      "baseUrl": "http://localhost:3099/v1",
+      "note": "Claude OAuth bridge \u2014 free tier, no API cost"
     }
   },
   "telemetryConsent": "opted_in",
@@ -36,5 +46,17 @@
     "systemCpuPercent": 58.32
   },
   "enableContextCompaction": true,
-  "selectedChatMode": "local-agent"
+  "selectedChatMode": "local-agent",
+  "enableBrainTracking": true,
+  "enableSkills": true,
+  "enableKnowledgeItems": true,
+  "enableOODA": false,
+  "enableCommitGraph": true,
+  "enableCodeEntityIndexer": true,
+  "enableGapDetector": true,
+  "localInfra": {
+    "qdrantUrl": "http://127.0.0.1:6333",
+    "redisUrl": "redis://127.0.0.1:6380",
+    "mongoUrl": "mongodb://127.0.0.1:27018/onebrain"
+  }
 }
