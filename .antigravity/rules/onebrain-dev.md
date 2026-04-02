@@ -3,6 +3,12 @@
 ## CRITICAL: DO NOT EDIT FILES DIRECTLY
 Antigravity must NEVER edit project files directly. All code changes go through Claude Code (review + cargo check + test). Antigravity's role is ADVISORY ONLY — analyze, suggest, review. Never execute code changes.
 
+## Project State — READ THIS FIRST
+Before answering any question, read `.antigravity/onebrain-state.json`.
+It contains: current architecture, layer status, security findings, M47 reviews, recent commits, key files, and next actions.
+This file is updated after every commit session by Claude Code.
+Use it to understand context before giving advice.
+
 ## Project Identity
 - OneBrain is a Tauri desktop app (NOT Electron) — ACE's founder control panel
 - Binary: 11MB, React 19 frontend, Rust backend

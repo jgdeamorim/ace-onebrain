@@ -1,0 +1,159 @@
+{
+  "project": "OneBrain",
+  "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
+  "version": "0.42.0",
+  "repo": "jgdeamorim/ace-onebrain",
+  "updated_at": "2026-04-02T14:29:08Z",
+  "architecture": {
+    "runtime": "Tauri 2.10 (Rust + WebView)",
+    "frontend": "React 19 + TanStack Router + Tailwind 4",
+    "binary_size": "11MB",
+    "backend": "ACE Engine on VPS vs1 (161.97.177.38)",
+    "communication": "HTTP via ACE Gateway :4000"
+  },
+  "layers": {
+    "1_tauri_skeleton": {
+      "status": "complete",
+      "commit": "b3d0f27",
+      "m47_review": "approved",
+      "summary": "Electron removed, Tauri build, debug bridge :14200"
+    },
+    "2_frontend_stubs": {
+      "status": "complete",
+      "commit": "abe2bbf",
+      "m47_review": "approved",
+      "summary": "safeInvoke with 30+ stubs, error discrimination, kill switch"
+    },
+    "3_rust_commands": {
+      "status": "complete",
+      "commit": "64a8988",
+      "m47_review": "approved",
+      "summary": "15 Tauri commands (file ops, git, system), tokio::fs, path safety"
+    },
+    "4_ace_backend": {
+      "status": "in_progress",
+      "commit": "316e761",
+      "m47_review": "partial",
+      "summary": "ace_client.rs with auth/M2M, gateway proxy, dashboard page /ace created",
+      "pending": [
+        "Add /ace link to sidebar navigation",
+        "Test dashboard page with real ACE data",
+        "Configure CF Tunnel for gateway (ace.progesta.com.br)",
+        "SSE for audit stream"
+      ]
+    },
+    "5_polish": {
+      "status": "pending",
+      "summary": "Brain Panel UI merge, deep links, keychain, final tests"
+    }
+  },
+  "security_findings": {
+    "resolved": [
+      "CRIT: Debug bridge CORS * removed, auth token, env-gated",
+      "CRIT: CSP null → restrictive (self + tauri: + ipc:)",
+      "CRIT: Path traversal blocked (safe_path canonicalize + /proc/sys/dev deny)",
+      "CRIT: git add -A removed, explicit file list required",
+      "ALTO: safeInvoke error discrimination (command not found vs real error)",
+      "ALTO: read_file 10MB limit, binary detection",
+      "ALTO: tokio::fs async (no thread blocking)",
+      "ALTO: git message flag injection protection",
+      "ALTO: Atomic writes (tmp + rename)"
+    ],
+    "open": [
+      "Gateway access via direct IP (CF Tunnel not configured yet)",
+      "No rate limiting on Tauri commands",
+      "ace_client auth token not yet provisioned"
+    ]
+  },
+  "m47_reviews": [
+    {
+      "layer": 1,
+      "date": "2026-04-02",
+      "model": "M47",
+      "findings": 6,
+      "critical": 2,
+      "approved": true
+    },
+    {
+      "layer": 2,
+      "date": "2026-04-02",
+      "model": "M47",
+      "findings": 6,
+      "critical": 2,
+      "approved": true
+    },
+    {
+      "layer": 3,
+      "date": "2026-04-02",
+      "model": "M47",
+      "findings": 8,
+      "critical": 2,
+      "approved": true
+    }
+  ],
+  "commits_today": [
+    {
+      "hash": "316e761",
+      "msg": "fix(boot): zero console errors + restore ace_client auth/sanitization"
+    },
+    {
+      "hash": "5d37707",
+      "msg": "feat(dashboard): add ACE dashboard page with real data"
+    },
+    {
+      "hash": "7abd8cb",
+      "msg": "fix(rules): block Antigravity from editing files directly"
+    },
+    {
+      "hash": "78387cb",
+      "msg": "fix(ace-client): M2M system prompt, temperature, auth, sanitization"
+    },
+    {
+      "hash": "469a6a2",
+      "msg": "feat(antigravity): add MCP servers, rules, and workflows for Antigravity IDE"
+    },
+    {
+      "hash": "c891e57",
+      "msg": "fix(csp): add ipc: scheme to CSP + silence stub warnings in production"
+    },
+    {
+      "hash": "5beb8e1",
+      "msg": "feat(ace): add ACE Gateway client + dashboard proxy (Layer 4 start)"
+    },
+    {
+      "hash": "64a8988",
+      "msg": "fix(security): M47 adversarial fixes for Layer 3 Rust commands"
+    },
+    {
+      "hash": "abe2bbf",
+      "msg": "fix(ipc): M47 adversarial fixes — discriminate errors, kill switch, honest stubs"
+    },
+    {
+      "hash": "b3d0f27",
+      "msg": "feat(tauri): migrate OneBrain from Electron to Tauri 2.10"
+    }
+  ],
+  "files_key": {
+    "src-tauri/src/commands.rs": "15 Tauri commands (file ops, git, system)",
+    "src-tauri/src/ace_client.rs": "ACE Gateway HTTP client (auth, M2M, sanitization)",
+    "src-tauri/src/lib.rs": "Tauri setup, plugins, debug bridge",
+    "src/ipc/contracts/core.ts": "IPC layer: safeInvoke, stubs, Tauri invoke/listen",
+    "src/pages/ace-dashboard.tsx": "ACE dashboard page (status, gaps, containers, usage)",
+    "src/routes/ace.tsx": "Route /ace",
+    "src/router.ts": "TanStack Router tree",
+    "legacy/": "Old Electron handlers (reference only, do not import)"
+  },
+  "next_actions": [
+    "Add /ace link to sidebar navigation",
+    "Test ACE dashboard with real data (currently untested in browser)",
+    "Configure CF Tunnel: ACE_GATEWAY_URL=https://ace.progesta.com.br",
+    "Add SSE endpoint for audit stream (real-time OODA events)",
+    "Merge Brain Panel UI components (56 TSX) for Phase 5"
+  ],
+  "rules": {
+    "antigravity_role": "ADVISORY ONLY — analyze, suggest, review. NEVER edit files.",
+    "edits_via": "Claude Code with cargo check + test + commit",
+    "m47_review": "Required after each layer before advancing",
+    "console_errors": "Must be ZERO in production"
+  }
+}
