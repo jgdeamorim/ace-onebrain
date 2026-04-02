@@ -52,7 +52,16 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "get-context-paths": [],
   "get-app": null,
   "get-chat": null,
-  "set-user-settings": null,
+  "set-user-settings": {
+    selectedModel: "claude-sonnet-4-6",
+    selectedTemplateId: "default",
+    providerSettings: {},
+    language: "en",
+    telemetryConsent: "opted_out",
+    hasRunBefore: true,
+    autoApproveChanges: false,
+    zoomLevel: 1,
+  },
   "set-context-paths": null,
   "list-all-media": [],
   "reload-env-path": null,
@@ -66,6 +75,9 @@ const _calledChannels: string[] = [];
 const _stubbedOnce = new Set<string>();
 const _stubsDisabled = typeof window !== "undefined"
   && new URLSearchParams(window.location.search).has("disable-stubs");
+const _debugMode = typeof window !== "undefined"
+  && (new URLSearchParams(window.location.search).has("debug")
+    || (window as any).__ob_stubs_disabled === false);
 
 if (typeof window !== "undefined") {
   (window as any).__ob_ipc_calls = _calledChannels;
@@ -100,13 +112,15 @@ async function safeInvoke(channel: string, input: unknown): Promise<unknown> {
     // Only use stub if the command doesn't exist in Rust yet
     if (isCommandNotFound(err)) {
       if (channel in STUB_RESPONSES) {
-        if (!_stubbedOnce.has(channel)) {
-          console.warn(`[IPC stub] ${channel} → mock (not yet in Rust)`);
+        if (!_stubbedOnce.has(channel) && _debugMode) {
+          console.debug(`[IPC stub] ${channel} → mock`);
           _stubbedOnce.add(channel);
         }
         return STUB_RESPONSES[channel];
       }
-      console.error(`[IPC NOT IMPLEMENTED] ${channel} → no stub, returning null`);
+      if (_debugMode) {
+        console.debug(`[IPC] ${channel} → no stub, returning null`);
+      }
       return null;
     }
 
