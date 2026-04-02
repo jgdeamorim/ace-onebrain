@@ -10,6 +10,10 @@ WORKDIR /app
 # npm rebuild better-sqlite3 garante binário compatível
 COPY dist/daemon.js ./dist/
 
+# Drizzle migrations — needed for commit_indexer LLM intent extraction
+# Code resolves path.join(__dirname, "../..", "drizzle") → /drizzle from /app/dist/
+COPY drizzle/ /drizzle/
+
 # Módulos externos necessários em runtime (copiados do host — mesma glibc bookworm)
 COPY node_modules/better-sqlite3   ./node_modules/better-sqlite3/
 COPY node_modules/electron-log     ./node_modules/electron-log/

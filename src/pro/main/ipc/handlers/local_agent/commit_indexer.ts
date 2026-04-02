@@ -142,10 +142,15 @@ export async function ensureCollections(): Promise<void> {
     try {
       await qdrant("GET", `/collections/${name}`);
     } catch {
-      await qdrant("PUT", `/collections/${name}`, {
-        vectors: { size, distance: "Cosine" },
-      });
-      logger.info(`commit_indexer: created collection "${name}"`);
+      try {
+        await qdrant("PUT", `/collections/${name}`, {
+          vectors: { size, distance: "Cosine" },
+        });
+        logger.info(`commit_indexer: created collection "${name}"`);
+      } catch (putErr: any) {
+        // 409 = collection already exists (race or concurrent creation) — safe to ignore
+        if (!String(putErr).includes("409")) throw putErr;
+      }
     }
   }
 }
@@ -247,10 +252,10 @@ interface CommitIntent {
 }
 
 async function extractIntent(commit: RawCommit): Promise<CommitIntent | null> {
-  const settings = await readSettings();
-  const model = { name: "claude-haiku-4-5" as const, provider: "anthropic" as const };
-
+  // Try LLM-based extraction first
   try {
+    const settings = await readSettings();
+    const model = { name: "claude-haiku-4-5" as const, provider: "anthropic" as const };
     const { modelClient } = await getModelClient(model, settings);
     const { text } = await generateText({
       model: modelClient.model,
@@ -265,9 +270,21 @@ async function extractIntent(commit: RawCommit): Promise<CommitIntent | null> {
     });
 
     return JSON.parse(text.replace(/```[a-z]*|```/g, "").trim()) as CommitIntent;
-  } catch (err) {
-    logger.warn(`commit_indexer: intent extraction failed for ${commit.sha.slice(0, 8)}:`, err);
-    return null;
+  } catch {
+    // Fallback: extract intent from commit message without LLM (daemon mode / missing DB)
+    const msg = commit.message;
+    const tagMatch = msg.match(/^(feat|fix|refactor|perf|test|docs|chore|infra)[\s(]/);
+    const tag = tagMatch ? tagMatch[1] : "unknown";
+    const files = commit.diff
+      .split("\n")
+      .filter((l) => l.startsWith("diff --git"))
+      .map((l) => l.replace(/.*b\//, ""));
+    return {
+      intent: msg.slice(0, 120),
+      logicSummary: msg,
+      dependencies: files.slice(0, 10),
+      tags: [tag],
+    };
   }
 }
 

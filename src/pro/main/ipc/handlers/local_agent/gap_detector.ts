@@ -330,7 +330,8 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
     }
 
     // Rule 2: IO dependency without retry — engine + shared only
-    const hasIoDep = entity.dependencies.some((d) =>
+    const deps = entity.dependencies ?? [];
+    const hasIoDep = deps.some((d) =>
       IO_IMPORTS.some((io) => d.includes(io)),
     );
     if (
@@ -344,11 +345,11 @@ export async function detectGaps(appPath: string): Promise<GapSnapshot> {
         entity: entity.name,
         type: "missing_retry",
         description:
-          `${entity.type} "${entity.name}" imports IO modules (${entity.dependencies.filter((d) => IO_IMPORTS.some((io) => d.includes(io))).join(", ")}) ` +
+          `${entity.type} "${entity.name}" imports IO modules (${(entity.dependencies ?? []).filter((d) => IO_IMPORTS.some((io) => d.includes(io))).join(", ")}) ` +
           `but no retry/backoff pattern detected in the file.`,
         confidence: 0.85,
         evidence: {
-          static: `dependencies=${entity.dependencies.join(", ")}`,
+          static: `dependencies=${(entity.dependencies ?? []).join(", ")}`,
         },
         headSha,
         detectedAt: now,

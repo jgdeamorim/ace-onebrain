@@ -8,6 +8,9 @@
 !docker/electron-stub.js
 !docker/entrypoint.sh
 
+# Drizzle migrations (commit_indexer needs DB tables)
+!drizzle/**
+
 # Módulos externos necessários em runtime
 !node_modules/better-sqlite3/**
 !node_modules/electron-log/**
