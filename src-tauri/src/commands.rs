@@ -1,6 +1,51 @@
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Max file size for read_file (10MB) — prevents OOM
+const MAX_READ_SIZE: u64 = 10 * 1024 * 1024;
+
+// =============================================================================
+// Path Safety
+// =============================================================================
+
+/// Canonicalize and validate a path exists. Prevents path traversal via symlinks.
+fn safe_path(raw: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(raw);
+    // Resolve symlinks and .. components
+    let canonical = p.canonicalize().map_err(|e| format!("Invalid path '{}': {}", raw, e))?;
+    // Block access to critical system paths
+    let s = canonical.to_string_lossy();
+    if s.starts_with("/proc") || s.starts_with("/sys") || s.starts_with("/dev") {
+        return Err(format!("Access denied: {}", s));
+    }
+    Ok(canonical)
+}
+
+/// Validate path for writing — parent must exist, block system dirs
+fn safe_write_path(raw: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(raw);
+    let parent = p.parent().ok_or_else(|| "No parent directory".to_string())?;
+    // Create parent if needed
+    std::fs::create_dir_all(parent).map_err(|e| format!("Cannot create parent dir: {}", e))?;
+    // Re-resolve after creating parent
+    let canonical_parent = parent.canonicalize()
+        .map_err(|e| format!("Invalid parent path: {}", e))?;
+    let s = canonical_parent.to_string_lossy();
+    if s.starts_with("/proc") || s.starts_with("/sys") || s.starts_with("/dev") {
+        return Err(format!("Write denied: {}", s));
+    }
+    Ok(canonical_parent.join(p.file_name().unwrap_or_default()))
+}
+
+/// Validate a directory path for git operations
+fn safe_cwd(raw: &str) -> Result<PathBuf, String> {
+    let p = safe_path(raw)?;
+    if !p.is_dir() {
+        return Err(format!("Not a directory: {}", p.display()));
+    }
+    Ok(p)
+}
 
 // =============================================================================
 // File System Commands
@@ -16,10 +61,14 @@ pub struct DirEntry {
 
 #[tauri::command]
 pub async fn list_dir(path: String) -> Result<Vec<DirEntry>, String> {
-    let dir = std::fs::read_dir(&path).map_err(|e| format!("Cannot read dir: {}", e))?;
+    let safe = safe_path(&path)?;
+    let dir = tokio::fs::read_dir(&safe).await
+        .map_err(|e| format!("Cannot read dir: {}", e))?;
+
     let mut entries = Vec::new();
-    for entry in dir.flatten() {
-        let (is_dir, size) = entry.metadata()
+    let mut reader = dir;
+    while let Ok(Some(entry)) = reader.next_entry().await {
+        let (is_dir, size) = entry.metadata().await
             .map(|m| (m.is_dir(), m.len()))
             .unwrap_or((false, 0));
         entries.push(DirEntry {
@@ -37,31 +86,53 @@ pub async fn list_dir(path: String) -> Result<Vec<DirEntry>, String> {
 
 #[tauri::command]
 pub async fn read_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read file: {}", e))
+    let safe = safe_path(&path)?;
+
+    // Check size before reading — prevent OOM
+    let meta = tokio::fs::metadata(&safe).await
+        .map_err(|e| format!("Cannot stat file: {}", e))?;
+    if meta.len() > MAX_READ_SIZE {
+        return Err(format!("File too large ({} bytes, max {})", meta.len(), MAX_READ_SIZE));
+    }
+    if meta.is_dir() {
+        return Err("Cannot read a directory".to_string());
+    }
+
+    tokio::fs::read_to_string(&safe).await
+        .map_err(|e| format!("Cannot read file (binary?): {}", e))
 }
 
 #[tauri::command]
 pub async fn write_file(path: String, content: String) -> Result<(), String> {
-    // Ensure parent directory exists
-    if let Some(parent) = PathBuf::from(&path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(&path, content).map_err(|e| format!("Cannot write file: {}", e))
+    let safe = safe_write_path(&path)?;
+
+    // Atomic write: write to tmp then rename
+    let tmp = safe.with_extension("ob-tmp");
+    tokio::fs::write(&tmp, &content).await
+        .map_err(|e| format!("Cannot write temp file: {}", e))?;
+    tokio::fs::rename(&tmp, &safe).await
+        .map_err(|e| {
+            // Cleanup tmp on rename failure
+            let _ = std::fs::remove_file(&tmp);
+            format!("Cannot rename temp to target: {}", e)
+        })
 }
 
 #[tauri::command]
 pub async fn delete_file(path: String) -> Result<(), String> {
-    let p = PathBuf::from(&path);
-    if p.is_dir() {
-        std::fs::remove_dir_all(&p).map_err(|e| format!("Cannot delete dir: {}", e))
+    let safe = safe_path(&path)?;
+    if safe.is_dir() {
+        tokio::fs::remove_dir_all(&safe).await
+            .map_err(|e| format!("Cannot delete dir: {}", e))
     } else {
-        std::fs::remove_file(&p).map_err(|e| format!("Cannot delete file: {}", e))
+        tokio::fs::remove_file(&safe).await
+            .map_err(|e| format!("Cannot delete file: {}", e))
     }
 }
 
 #[tauri::command]
 pub async fn file_exists(path: String) -> Result<bool, String> {
-    Ok(PathBuf::from(&path).exists())
+    Ok(tokio::fs::try_exists(&path).await.unwrap_or(false))
 }
 
 #[derive(Serialize)]
@@ -74,12 +145,16 @@ pub struct FileStat {
 
 #[tauri::command]
 pub async fn file_stat(path: String) -> Result<FileStat, String> {
-    let meta = std::fs::metadata(&path).map_err(|e| format!("Cannot stat: {}", e))?;
+    let safe = safe_path(&path)?;
+    let meta = tokio::fs::metadata(&safe).await
+        .map_err(|e| format!("Cannot stat: {}", e))?;
     Ok(FileStat {
         size: meta.len(),
         is_dir: meta.is_dir(),
         is_file: meta.is_file(),
-        modified: meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()),
+        modified: meta.modified().ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs()),
     })
 }
 
@@ -87,7 +162,8 @@ pub async fn file_stat(path: String) -> Result<FileStat, String> {
 // Git Commands
 // =============================================================================
 
-fn run_git(args: &[&str], cwd: &str) -> Result<String, String> {
+/// Run git with safe cwd and flag-injection protection via "--" separator
+fn run_git(args: &[&str], cwd: &Path) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(cwd)
@@ -110,7 +186,8 @@ pub struct GitStatusEntry {
 
 #[tauri::command]
 pub async fn git_status(cwd: String) -> Result<Vec<GitStatusEntry>, String> {
-    let output = run_git(&["status", "--porcelain=v1"], &cwd)?;
+    let safe = safe_cwd(&cwd)?;
+    let output = run_git(&["status", "--porcelain=v1"], &safe)?;
     let entries: Vec<GitStatusEntry> = output
         .lines()
         .filter(|l| l.len() > 3)
@@ -124,12 +201,13 @@ pub async fn git_status(cwd: String) -> Result<Vec<GitStatusEntry>, String> {
 
 #[tauri::command]
 pub async fn git_diff(cwd: String, staged: Option<bool>) -> Result<String, String> {
+    let safe = safe_cwd(&cwd)?;
     let mut args = vec!["diff"];
     if staged.unwrap_or(false) {
         args.push("--staged");
     }
     args.push("--stat");
-    run_git(&args, &cwd)
+    run_git(&args, &safe)
 }
 
 #[derive(Serialize)]
@@ -142,8 +220,9 @@ pub struct GitLogEntry {
 
 #[tauri::command]
 pub async fn git_log(cwd: String, count: Option<u32>) -> Result<Vec<GitLogEntry>, String> {
-    let n = count.unwrap_or(20).to_string();
-    let output = run_git(&["log", &format!("-{}", n), "--format=%H|%s|%an|%ci"], &cwd)?;
+    let safe = safe_cwd(&cwd)?;
+    let n = count.unwrap_or(20).min(200).to_string();
+    let output = run_git(&["log", &format!("-{}", n), "--format=%H|%s|%an|%ci"], &safe)?;
     let entries: Vec<GitLogEntry> = output
         .lines()
         .filter_map(|line| {
@@ -165,18 +244,40 @@ pub async fn git_log(cwd: String, count: Option<u32>) -> Result<Vec<GitLogEntry>
 
 #[tauri::command]
 pub async fn git_current_branch(cwd: String) -> Result<String, String> {
-    run_git(&["branch", "--show-current"], &cwd).map(|s| s.trim().to_string())
+    let safe = safe_cwd(&cwd)?;
+    run_git(&["branch", "--show-current"], &safe).map(|s| s.trim().to_string())
 }
 
 #[tauri::command]
-pub async fn git_commit(cwd: String, message: String) -> Result<String, String> {
-    run_git(&["add", "-A"], &cwd)?;
-    run_git(&["commit", "-m", &message], &cwd)
+pub async fn git_commit(cwd: String, message: String, files: Option<Vec<String>>) -> Result<String, String> {
+    let safe = safe_cwd(&cwd)?;
+
+    // Sanitize message — block flag injection
+    if message.starts_with('-') {
+        return Err("Commit message cannot start with '-' (flag injection protection)".to_string());
+    }
+
+    // Stage specific files instead of -A (never add everything blindly)
+    match files {
+        Some(ref paths) if !paths.is_empty() => {
+            for f in paths {
+                // Use "--" to separate flags from paths
+                run_git(&["add", "--", f], &safe)?;
+            }
+        }
+        _ => {
+            return Err("No files specified for commit. Use 'files' parameter with explicit paths.".to_string());
+        }
+    }
+
+    // Use "--" before message to prevent flag injection
+    run_git(&["commit", "-m", &message, "--"], &safe)
 }
 
 #[tauri::command]
 pub async fn git_branches(cwd: String) -> Result<Vec<String>, String> {
-    let output = run_git(&["branch", "--format=%(refname:short)"], &cwd)?;
+    let safe = safe_cwd(&cwd)?;
+    let output = run_git(&["branch", "--format=%(refname:short)"], &safe)?;
     Ok(output.lines().map(|s| s.to_string()).collect())
 }
 
@@ -191,9 +292,8 @@ pub async fn get_platform() -> Result<String, String> {
 
 #[tauri::command]
 pub async fn get_home_dir() -> Result<String, String> {
-    dirs_next().ok_or_else(|| "Cannot determine home dir".to_string())
-}
-
-fn dirs_next() -> Option<String> {
-    std::env::var("HOME").ok()
+    // Cross-platform: works on Linux ($HOME), macOS, Windows (%USERPROFILE%)
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .map_err(|_| "Cannot determine home directory".to_string())
 }

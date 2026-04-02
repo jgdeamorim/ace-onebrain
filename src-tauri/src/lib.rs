@@ -39,6 +39,8 @@ fn start_debug_bridge(app_handle: tauri::AppHandle) {
 
     let token = BRIDGE_TOKEN.clone();
     log::info!("Debug bridge on http://127.0.0.1:{} token={}", BRIDGE_PORT, token);
+    // Write token to file for CLI access
+    let _ = std::fs::write("/tmp/ob-bridge-token", &token);
 
     for _ in 0..4 {
         let srv = server.clone();
@@ -131,25 +133,25 @@ fn run_eval(handle: &tauri::AppHandle, js: &str) -> tiny_http::Response<std::io:
             *lock = None;
         }
 
-        // JS executes and POSTs result back to bridge via fetch
+        // JS executes and POSTs result back via sync XHR (bypasses CSP mixed-content)
         let js_eval = format!(
             r#"
             (async function() {{
+                function __send(data) {{
+                    try {{
+                        var x = new XMLHttpRequest();
+                        x.open('POST', 'http://127.0.0.1:{port}/__result', false);
+                        x.setRequestHeader('Content-Type', 'text/plain');
+                        x.send(data);
+                    }} catch(e) {{ /* CSP block — try alternative */ }}
+                }}
                 try {{
                     let __r = (function() {{ {js} }})();
                     if (__r instanceof Promise) __r = await __r;
                     let __s = (typeof __r === 'string') ? __r : JSON.stringify(__r);
-                    await fetch('http://127.0.0.1:{port}/__result', {{
-                        method: 'POST',
-                        body: __s,
-                        headers: {{'Content-Type': 'text/plain'}}
-                    }});
+                    __send(__s);
                 }} catch(e) {{
-                    await fetch('http://127.0.0.1:{port}/__result', {{
-                        method: 'POST',
-                        body: JSON.stringify({{error: e.message}}),
-                        headers: {{'Content-Type': 'text/plain'}}
-                    }});
+                    __send(JSON.stringify({{error: e.message}}));
                 }}
             }})();
             "#,
