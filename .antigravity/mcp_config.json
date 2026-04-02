@@ -1,0 +1,41 @@
+{
+  "mcpServers": {
+    "ace-qdrant": {
+      "command": "npx",
+      "args": ["-y", "@qdrant/mcp-server-qdrant"],
+      "env": {
+        "QDRANT_URL": "http://161.97.177.38:6340",
+        "QDRANT_API_KEY": ""
+      }
+    },
+    "ace-redis": {
+      "command": "npx",
+      "args": ["-y", "mcp-redis"],
+      "env": {
+        "REDIS_URL": "redis://161.97.177.38:6385"
+      }
+    },
+    "ace-mongodb": {
+      "command": "npx",
+      "args": ["-y", "mcp-mongo-server"],
+      "env": {
+        "MONGO_URI": "mongodb://161.97.177.38:27020"
+      }
+    },
+    "onebrain-qdrant": {
+      "command": "npx",
+      "args": ["-y", "@qdrant/mcp-server-qdrant"],
+      "env": {
+        "QDRANT_URL": "http://127.0.0.1:6333",
+        "QDRANT_API_KEY": ""
+      }
+    },
+    "onebrain-redis": {
+      "command": "npx",
+      "args": ["-y", "mcp-redis"],
+      "env": {
+        "REDIS_URL": "redis://127.0.0.1:6380"
+      }
+    }
+  }
+}
