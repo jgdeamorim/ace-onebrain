@@ -5,6 +5,7 @@ import {
   HelpCircle,
   Store,
   BookOpen,
+  Brain,
 } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useSidebar } from "@/components/ui/sidebar"; // import useSidebar hook
@@ -51,6 +52,11 @@ const items = [
     title: "Library",
     to: "/library",
     icon: BookOpen,
+  },
+  {
+    title: "ACE",
+    to: "/ace",
+    icon: Brain,
   },
   {
     title: "Hub",
