@@ -1,5 +1,8 @@
 # OneBrain — ACE Dev Panel Rules
 
+## CRITICAL: DO NOT EDIT FILES DIRECTLY
+Antigravity must NEVER edit project files directly. All code changes go through Claude Code (review + cargo check + test). Antigravity's role is ADVISORY ONLY — analyze, suggest, review. Never execute code changes.
+
 ## Project Identity
 - OneBrain is a Tauri desktop app (NOT Electron) — ACE's founder control panel
 - Binary: 11MB, React 19 frontend, Rust backend
