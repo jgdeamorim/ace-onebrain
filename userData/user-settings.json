@@ -6,19 +6,19 @@
   "providerSettings": {
     "openai": {
       "apiKey": {
-        "value": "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",
-        "encryptionType": "plaintext"
+        "value": "djEx2jS/3gMRYvq1vO2vDDRCHnBft0ircTDzhuD9hWGyXUwQZcLAM5obGJuBfyiZ1vGCwkHb1l74sH19H5FVQQ+H5U4h99u5jLWOQ0ze+YljirtZf7qoJAogYjVrG69MEztBk19sY7L3CX1Dh7qutcIIsy9DRwhHB8aH7Te4g2BlsUlXtNQD5WlStA07Oka12yPk+ej6UTLT0JuTJUrqIktqOHdPmPNjFO/PW9EoPh3mI6A=",
+        "encryptionType": "electron-safe-storage"
       }
     },
     "anthropic": {
       "apiKey": {
-        "value": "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",
-        "encryptionType": "plaintext"
+        "value": "djExvq9TNat0zj9cfVWwd/G0yYNI8RyAHsFM0Bt+fSxHYcdvu8X49ewmVpGtyEwqpskJirg4L5RgrIL+1E3SGLqEmElVqbIqK1h3WG1QfSPg3Yvr450Q4UswJmoQ/FgMG2Q9apifPVoe0Yl0PPjlK+aeTw==",
+        "encryptionType": "electron-safe-storage"
       }
     },
     "claude-oauth": {
       "baseUrl": "http://localhost:3099/v1",
-      "note": "Claude OAuth bridge \u2014 free tier, no API cost"
+      "note": "Claude OAuth bridge — free tier, no API cost"
     }
   },
   "telemetryConsent": "opted_in",
@@ -36,17 +36,16 @@
   "enableNativeGit": true,
   "enableAutoUpdate": true,
   "releaseChannel": "stable",
-  "isRunning": false,
+  "isRunning": true,
   "lastKnownPerformance": {
-    "timestamp": 1775077099328,
-    "memoryUsageMB": 172,
-    "cpuUsagePercent": 16.98,
-    "systemMemoryUsageMB": 5376,
+    "timestamp": 1775091095300,
+    "memoryUsageMB": 310,
+    "cpuUsagePercent": 11.65,
+    "systemMemoryUsageMB": 6495,
     "systemMemoryTotalMB": 7719,
-    "systemCpuPercent": 58.32
+    "systemCpuPercent": 36.21
   },
   "enableContextCompaction": true,
-  "selectedChatMode": "local-agent",
   "enableBrainTracking": true,
   "enableSkills": true,
   "enableKnowledgeItems": true,
@@ -58,5 +57,6 @@
     "qdrantUrl": "http://127.0.0.1:6333",
     "redisUrl": "redis://127.0.0.1:6380",
     "mongoUrl": "mongodb://127.0.0.1:27018/onebrain"
-  }
+  },
+  "selectedChatMode": "local-agent"
 }

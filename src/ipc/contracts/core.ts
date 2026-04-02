@@ -1,4 +1,88 @@
 import { z } from "zod";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+// =============================================================================
+// Tauri Migration — Stub Layer
+// =============================================================================
+
+/**
+ * Default responses for IPC channels not yet implemented in Rust.
+ * When invoke() fails (command not found), return these instead of crashing.
+ * Channels not listed here return null.
+ */
+const STUB_RESPONSES: Record<string, unknown> = {
+  "list-apps": { apps: [] },
+  "get-user-settings": {
+    selectedModel: "claude-sonnet-4-6",
+    selectedTemplateId: "default",
+    providerSettings: {},
+    language: "en",
+    telemetryConsent: "opted_out",
+    hasRunBefore: true,
+    autoApproveChanges: false,
+    zoomLevel: 1,
+  },
+  "get-env-vars": {},
+  "does-release-note-exist": false,
+  "nodejs-status": { installed: true, version: "v24.0.0", path: "/usr/bin/node" },
+  "get-user-budget": { used: 0, limit: 999999, remaining: 999999 },
+  "free-agent-quota:get-status": { used: 0, limit: 999999 },
+  "get-language-model-providers": [],
+  "get-language-models": [],
+  "get-language-models-by-providers": [],
+  "get-custom-themes": [],
+  "get-templates": [],
+  "get-themes": [],
+  "list-versions": [],
+  "get-chats": [],
+  "prompts:list": [],
+  "mcp:list-servers": [],
+  "mcp:list-tools": [],
+  "mcp:get-tool-consents": {},
+  "get-network-status": { online: true },
+  "get-system-platform": "linux",
+  "get-node-path": "/usr/bin/node",
+  "get-custom-apps-folder": null,
+  "local-models:list-ollama": [],
+  "local-models:list-lmstudio": [],
+  "get-app-version": "0.42.0",
+  "does-release-note-exist": false,
+  "check-ai-rules": { hasRules: false },
+  "get-context-paths": [],
+  "get-app": null,
+  "get-chat": null,
+  "set-user-settings": null,
+  "set-context-paths": null,
+  "list-all-media": [],
+  "reload-env-path": null,
+  "telemetry:event": null,
+  "clear-logs": null,
+  "add-log": null,
+};
+
+/** Track which channels have been called (for debugging via bridge) */
+const _calledChannels: string[] = [];
+if (typeof window !== "undefined") {
+  (window as any).__ob_ipc_calls = _calledChannels;
+}
+
+/**
+ * Safe invoke — calls Tauri command, falls back to stub response on error.
+ */
+async function safeInvoke(channel: string, input: unknown): Promise<unknown> {
+  _calledChannels.push(channel);
+  try {
+    return await invoke(channel, { input });
+  } catch {
+    if (channel in STUB_RESPONSES) {
+      console.warn(`[IPC stub] ${channel} → mock response (not yet implemented in Rust)`);
+      return STUB_RESPONSES[channel];
+    }
+    console.error(`[IPC NOT IMPLEMENTED] ${channel} → no stub exists, returning null`);
+    return null;
+  }
+}
 
 // =============================================================================
 // Contract Type Definitions
@@ -154,19 +238,10 @@ type ClientFromContracts<
 export function createClient<
   T extends Record<string, IpcContract<string, z.ZodType, z.ZodType>>,
 >(contracts: T): ClientFromContracts<T> {
-  // Access ipcRenderer from the window.electron exposed by preload
-  const getIpcRenderer = () => (window as any).electron?.ipcRenderer;
-
   const client = {} as ClientFromContracts<T>;
   for (const [methodName, contract] of Object.entries(contracts)) {
     (client as any)[methodName] = async (input: unknown) => {
-      const ipcRenderer = getIpcRenderer();
-      if (!ipcRenderer) {
-        throw new Error(
-          `[${contract.channel}] IPC renderer not available. Make sure this is called from the renderer process.`,
-        );
-      }
-      return ipcRenderer.invoke(contract.channel, input);
+      return safeInvoke(contract.channel, input);
     };
   }
   return client;
@@ -204,23 +279,15 @@ type EventClientFromContracts<
 export function createEventClient<
   T extends Record<string, EventContract<string, z.ZodType>>,
 >(events: T): EventClientFromContracts<T> {
-  const getIpcRenderer = () => (window as any).electron?.ipcRenderer;
-
   const client = {} as EventClientFromContracts<T>;
 
   for (const [key, event] of Object.entries(events)) {
     const methodName = `on${key.charAt(0).toUpperCase()}${key.slice(1)}`;
     (client as any)[methodName] = (handler: (payload: unknown) => void) => {
-      const ipcRenderer = getIpcRenderer();
-      if (!ipcRenderer) {
-        console.error(
-          `[${event.channel}] IPC renderer not available. Make sure this is called from the renderer process.`,
-        );
-        return () => {};
-      }
+      let unlisten: UnlistenFn | null = null;
 
-      const listener = (data: unknown) => {
-        const parsed = event.payload.safeParse(data);
+      listen(event.channel, (ev: { payload: unknown }) => {
+        const parsed = event.payload.safeParse(ev.payload);
         if (parsed.success) {
           handler(parsed.data);
         } else {
@@ -229,10 +296,13 @@ export function createEventClient<
             parsed.error.format(),
           );
         }
-      };
+      }).then((fn) => {
+        unlisten = fn;
+      });
 
-      const unsubscribe = ipcRenderer.on(event.channel, listener);
-      return unsubscribe;
+      return () => {
+        unlisten?.();
+      };
     };
   }
 
@@ -265,12 +335,7 @@ export function createStreamClient<
   TEnd extends z.ZodType,
   TError extends z.ZodType,
 >(contract: StreamContract<TChannel, TInput, TKey, TChunk, TEnd, TError>) {
-  const getIpcRenderer = () => (window as any).electron?.ipcRenderer;
-
   type Input = z.infer<TInput>;
-  // Use string | number for KeyValue to support common key types while
-  // maintaining better type safety than unknown. TypeScript cannot infer
-  // the exact key type from TInput[TKey] due to Zod v4 type system limitations.
   type KeyValue = string | number;
 
   const streams = new Map<
@@ -287,11 +352,8 @@ export function createStreamClient<
   const setupListeners = () => {
     if (listenersSetUp) return;
 
-    const ipcRenderer = getIpcRenderer();
-    if (!ipcRenderer) return;
-
-    ipcRenderer.on(contract.events.chunk.channel, (data: unknown) => {
-      const parsed = contract.events.chunk.payload.safeParse(data);
+    listen(contract.events.chunk.channel, (ev: { payload: unknown }) => {
+      const parsed = contract.events.chunk.payload.safeParse(ev.payload);
       if (parsed.success) {
         const key = (parsed.data as Record<string, unknown>)[
           contract.keyField
@@ -300,8 +362,8 @@ export function createStreamClient<
       }
     });
 
-    ipcRenderer.on(contract.events.end.channel, (data: unknown) => {
-      const parsed = contract.events.end.payload.safeParse(data);
+    listen(contract.events.end.channel, (ev: { payload: unknown }) => {
+      const parsed = contract.events.end.payload.safeParse(ev.payload);
       if (parsed.success) {
         const key = (parsed.data as Record<string, unknown>)[
           contract.keyField
@@ -311,8 +373,8 @@ export function createStreamClient<
       }
     });
 
-    ipcRenderer.on(contract.events.error.channel, (data: unknown) => {
-      const parsed = contract.events.error.payload.safeParse(data);
+    listen(contract.events.error.channel, (ev: { payload: unknown }) => {
+      const parsed = contract.events.error.payload.safeParse(ev.payload);
       if (parsed.success) {
         const key = (parsed.data as Record<string, unknown>)[
           contract.keyField
@@ -326,9 +388,6 @@ export function createStreamClient<
   };
 
   return {
-    /**
-     * Start a stream with the given input and callbacks.
-     */
     start(
       input: Input,
       callbacks: {
@@ -339,41 +398,24 @@ export function createStreamClient<
     ): void {
       setupListeners();
 
-      const ipcRenderer = getIpcRenderer();
-      if (!ipcRenderer) {
-        callbacks.onError({
-          [contract.keyField]: (input as Record<string, unknown>)[
-            contract.keyField
-          ],
-          error: "IPC renderer not available",
-        } as any);
-        return;
-      }
-
       const key = (input as Record<string, unknown>)[
         contract.keyField
       ] as KeyValue;
       streams.set(key, callbacks);
 
-      ipcRenderer.invoke(contract.channel, input).catch((err: Error) => {
+      safeInvoke(contract.channel, input).catch((err: Error) => {
         callbacks.onError({
           [contract.keyField]: key,
-          error: err.message,
+          error: err instanceof Error ? err.message : String(err),
         } as any);
         streams.delete(key);
       });
     },
 
-    /**
-     * Cancel a stream by its key value.
-     */
     cancel(key: KeyValue): void {
       streams.delete(key);
     },
 
-    /**
-     * Check if a stream is active for a given key.
-     */
     isActive(key: KeyValue): boolean {
       return streams.has(key);
     },

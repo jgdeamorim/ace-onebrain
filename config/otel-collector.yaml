@@ -10,6 +10,7 @@ processors:
   batch:
     timeout: 10s
   memory_limiter:
+    check_interval: 5s
     limit_mib: 100
 
 exporters:
