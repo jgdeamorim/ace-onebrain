@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T21:07:31Z",
+  "updated_at": "2026-04-03T21:21:08Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "995e431",
+      "msg": "feat: infrastructure real health checks — infra_status Tauri command"
+    },
+    {
       "hash": "4484937",
       "msg": "chore: sync antigravity state + mission after governance session"
     },
@@ -138,10 +142,6 @@
     {
       "hash": "fd740d4",
       "msg": "fix(vite): resolve missing imports + browser stubs for Tauri WebView"
-    },
-    {
-      "hash": "707f767",
-      "msg": "fix(branding): rename Dyad to OneBrain + update Layer 5 state"
     }
   ],
   "files_key": {
@@ -198,7 +198,7 @@
   },
   "updated_by": "ace-antigravity-profile-sync (Claude hook)",
   "current_branch": "main",
-  "last_commit_hash": "a1e9bf8",
+  "last_commit_hash": "4484937",
   "checklist": {
     "phases": {
       "0": {

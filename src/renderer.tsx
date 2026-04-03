@@ -27,6 +27,7 @@ import {
   agentTodosByChatIdAtom,
 } from "./atoms/chatAtoms";
 import { brainStateByChatIdAtom } from "./atoms/brainAtoms";
+import { trajectoryByChatIdAtom } from "./atoms/trajectoryAtoms";
 import { queryKeys } from "./lib/queryKeys";
 import {
   createExceptionFromTelemetry,
@@ -175,6 +176,7 @@ function App() {
   const setPendingAgentConsents = useSetAtom(pendingAgentConsentsAtom);
   const setAgentTodosByChatId = useSetAtom(agentTodosByChatIdAtom);
   const setBrainStateByChatId = useSetAtom(brainStateByChatIdAtom);
+  const setTrajectoryByChatId = useSetAtom(trajectoryByChatIdAtom);
 
   // Agent todos updates
   useEffect(() => {
@@ -211,6 +213,18 @@ function App() {
     });
     return () => unsubscribe();
   }, [setBrainStateByChatId]);
+
+  // Trajectory updates — populates TrajectoryPanel side-drawer
+  useEffect(() => {
+    const unsubscribe = ipc.events.agent.onTrajectoryUpdate((payload) => {
+      setTrajectoryByChatId((prev) => {
+        const next = new Map(prev);
+        next.set(payload.chatId, payload);
+        return next;
+      });
+    });
+    return () => unsubscribe();
+  }, [setTrajectoryByChatId]);
 
   useEffect(() => {
     const unsubscribe = ipc.events.agent.onConsentRequest((payload) => {

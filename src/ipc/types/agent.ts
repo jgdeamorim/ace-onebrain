@@ -212,6 +212,29 @@ export const agentEvents = {
       cycleStartedAt: z.number(),
     }),
   }),
+  /**
+   * Emitted when trajectory data is updated (new step recorded).
+   * Populates trajectoryByChatIdAtom for the TrajectoryPanel.
+   */
+  trajectoryUpdate: defineEvent({
+    channel: "trajectory:update",
+    payload: z.object({
+      chatId: z.number(),
+      requestId: z.string(),
+      steps: z.array(z.object({
+        toolName: z.string(),
+        input: z.unknown().optional(),
+        output: z.unknown().optional(),
+        durationMs: z.number().optional(),
+        status: z.enum(["success", "error", "aborted"]),
+        worktreePath: z.string().optional(),
+        cycleId: z.string().optional(),
+        generatedBy: z.string().optional(),
+      })),
+      status: z.enum(["active", "done", "aborted", "error"]),
+      createdAt: z.string(),
+    }),
+  }),
 } as const;
 
 // =============================================================================
