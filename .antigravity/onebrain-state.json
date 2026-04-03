@@ -3,13 +3,13 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T20:34:42Z",
+  "updated_at": "2026-04-03T21:06:31.041753+00:00",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
     "binary_size": "11MB",
-    "backend": "ACE Engine on VPS vs2 (144.91.78.133) — vs1 SUSPENDED since 2026-04-02",
-    "communication": "HTTP via ACE Gateway :4000 (CF Tunnel ace.progesta.com.br)",
+    "backend": "ACE Engine on VPS vs1 (161.97.177.38) + vs2 (144.91.78.133)",
+    "communication": "HTTP via ACE Gateway :4000 (CF Tunnel)",
     "window": "decorations:false, VSCodium-style titlebar, h-[30px], data-tauri-drag-region",
     "dev_mode": "npx tauri dev (hot reload), npx tauri build (production only)"
   },
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "a1e9bf8",
+      "msg": "refactor(governance): Antigravity M47 polish — validation, toast, threshold"
+    },
+    {
       "hash": "4755653",
       "msg": "fix(governance): M47 review fixes — confidence 0.82→target 0.90+"
     },
@@ -134,30 +138,6 @@
     {
       "hash": "707f767",
       "msg": "fix(branding): rename Dyad to OneBrain + update Layer 5 state"
-    },
-    {
-      "hash": "a4203bd",
-      "msg": "feat(ooda): Layer 5+6 — Claude OAuth native, OODA watcher/orient, i18n pt-BR, OODA brain states"
-    },
-    {
-      "hash": "6b00859",
-      "msg": "docs(agents): replace Electron AGENTS.md with Tauri guide + full execution rules"
-    },
-    {
-      "hash": "aef95cb",
-      "msg": "feat(agents): rules + workflows + mongodb MCP in correct .agents/ paths"
-    },
-    {
-      "hash": "7885fab",
-      "msg": "feat(antigravity): full profile config — local MCP stores + rules + state sync"
-    },
-    {
-      "hash": "b2cff2f",
-      "msg": "fix(titlebar): VSCodium-style controls + ACL + CSP + stub shape fixes"
-    },
-    {
-      "hash": "523e4ac",
-      "msg": "feat(sidebar): add ACE dashboard link with Brain icon"
     }
   ],
   "files_key": {
@@ -211,5 +191,101 @@
     "edits_via": "Claude Code with cargo check + test + commit",
     "m47_review": "Required after each layer before advancing",
     "console_errors": "Must be ZERO in production"
+  },
+  "updated_by": "ace-antigravity-profile-sync (Claude hook)",
+  "current_branch": "main",
+  "last_commit_hash": "a1e9bf8",
+  "checklist": {
+    "phases": {
+      "0": {
+        "done": 16,
+        "skip": 1,
+        "pending": 0,
+        "total": 17
+      },
+      "1": {
+        "done": 21,
+        "skip": 0,
+        "pending": 0,
+        "total": 21
+      },
+      "2": {
+        "done": 21,
+        "skip": 3,
+        "pending": 0,
+        "total": 24
+      },
+      "3": {
+        "done": 13,
+        "skip": 0,
+        "pending": 24,
+        "total": 37
+      },
+      "4": {
+        "done": 0,
+        "skip": 0,
+        "pending": 17,
+        "total": 17
+      },
+      "5": {
+        "done": 12,
+        "skip": 0,
+        "pending": 15,
+        "total": 27
+      },
+      "6": {
+        "done": 0,
+        "skip": 0,
+        "pending": 13,
+        "total": 13
+      },
+      "7": {
+        "done": 0,
+        "skip": 0,
+        "pending": 29,
+        "total": 29
+      }
+    },
+    "total_done": 87,
+    "total_items": 185,
+    "percent": 47
+  },
+  "governance": {
+    "implemented": true,
+    "files": [
+      {
+        "path": "src/ipc/types/governance.ts",
+        "modified": "2026-04-03T20:33:50.436595+00:00"
+      },
+      {
+        "path": "src/atoms/policyAtoms.ts",
+        "modified": "2026-04-03T20:22:27.024556+00:00"
+      },
+      {
+        "path": "src/hooks/useACEGateway.ts",
+        "modified": "2026-04-03T20:46:05.064914+00:00"
+      },
+      {
+        "path": "src/lib/governanceEngine.ts",
+        "modified": "2026-04-03T20:45:16.436367+00:00"
+      }
+    ],
+    "levels": [
+      "L0",
+      "L1",
+      "L2",
+      "L3",
+      "L4"
+    ],
+    "domains": [
+      "health",
+      "containers",
+      "config",
+      "code",
+      "deploy",
+      "data",
+      "billing",
+      "security"
+    ]
   }
 }
