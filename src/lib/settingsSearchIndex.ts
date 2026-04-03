@@ -12,6 +12,7 @@ export const SECTION_IDS = {
   aceControl: "ace-control",
   policies: "policies",
   infrastructure: "infrastructure",
+  opsPanel: "ops-panel",
   advanced: "advanced-settings",
 } as const;
 

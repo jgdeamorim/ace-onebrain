@@ -199,6 +199,55 @@ pub async fn ace_governance_review_elevation(
     ace_post("/governance/elevation/review", &body.to_string()).await
 }
 
+// =============================================================================
+// Ops Commands — container management and log retrieval
+// =============================================================================
+
+const VAL_SERVICES: &[&str] = &[
+    "ace-engine", "ace-gateway", "claude-bridge", "ace-qdrant", "ace-mongodb",
+    "ace-redis", "cadvisor", "wc-council-observer", "wc-pathologist", "wc-alerter",
+];
+
+/// Fetch container logs from ACE gateway
+#[tauri::command]
+pub async fn ace_logs(service: String, lines: Option<u32>) -> Result<String, String> {
+    if is_standalone() {
+        return Ok(format!(
+            r#"{{"_standalone":true,"service":"{}","lines":[],"note":"Log retrieval unavailable in standalone mode"}}"#,
+            service
+        ));
+    }
+    if !VAL_SERVICES.contains(&service.as_str()) {
+        return Err(format!("Invalid service name: {}", service));
+    }
+    let n = lines.unwrap_or(100).min(1000);
+    ace_get(&format!("/containers/{}/logs?lines={}", service, n)).await
+}
+
+/// List running containers via ACE gateway
+#[tauri::command]
+pub async fn ace_containers() -> Result<String, String> {
+    if is_standalone() {
+        return Ok(r#"{"_standalone":true,"containers":[],"note":"Container listing unavailable in standalone mode"}"#.to_string());
+    }
+    ace_get("/containers").await
+}
+
+/// Restart a container via ACE gateway (requires confirmation in UI)
+#[tauri::command]
+pub async fn ace_restart_container(name: String) -> Result<String, String> {
+    if is_standalone() {
+        return Err("Container restart unavailable in standalone mode".to_string());
+    }
+    // Strict validation: alphanumeric + hyphens only, max 64 chars
+    if name.is_empty() || name.len() > 64
+        || !name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("Invalid container name".to_string());
+    }
+    ace_post(&format!("/containers/{}/restart", name), "{}").await
+}
+
 /// Emergency lockdown — set all domains to L4
 #[tauri::command]
 pub async fn ace_governance_lockdown() -> Result<String, String> {

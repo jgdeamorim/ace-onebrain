@@ -80,6 +80,7 @@ import {
   type PolicyDomain,
 } from "@/ipc/types/governance";
 import { evaluateDeadManSwitch } from "@/lib/governanceEngine";
+import { OpsPanel } from "@/components/ops/OpsPanel";
 
 const SIDEBAR_ITEMS = [
   {
@@ -111,6 +112,12 @@ const SIDEBAR_ITEMS = [
     label: "Infrastructure",
     description: "CF tunnels, VPS status, datastores",
     icon: Cpu,
+  },
+  {
+    id: SECTION_IDS.opsPanel,
+    label: "Operations",
+    description: "Run commands, view logs, manage containers",
+    icon: Terminal,
   },
   {
     id: SECTION_IDS.integrations,
@@ -333,7 +340,16 @@ export default function SettingsPage() {
             <InfrastructureSettings />
           </section>
 
-          {/* 5. Dev Tools */}
+          {/* 5b. Operations Panel */}
+          <section id={SECTION_IDS.opsPanel}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Operations</h2>
+              <p className="text-sm text-muted-foreground">Run commands, view logs, and manage containers via typed actions.</p>
+            </div>
+            <OpsPanel />
+          </section>
+
+          {/* 6. Dev Tools */}
           <section id={SECTION_IDS.integrations}>
             <div className="mb-6 pt-6 border-t border-border/50">
               <h2 className="text-2xl font-semibold mb-1">Dev Tools</h2>

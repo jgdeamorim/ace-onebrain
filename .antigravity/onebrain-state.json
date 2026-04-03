@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T21:21:08Z",
+  "updated_at": "2026-04-03T22:10:22.601640+00:00",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,14 @@
   ],
   "recent_commits": [
     {
+      "hash": "7a775cb",
+      "msg": "fix: M47 adversarial review 0.79 — 4 mandatory fixes"
+    },
+    {
+      "hash": "a31bf50",
+      "msg": "feat: trajectory IPC plumbing — event definition + renderer listener"
+    },
+    {
       "hash": "995e431",
       "msg": "feat: infrastructure real health checks — infra_status Tauri command"
     },
@@ -130,18 +138,6 @@
     {
       "hash": "b923ced",
       "msg": "refactor: fase 2 cleanup — Neon removed, isDyadPro inlined, docker local deleted, MCP→VPS"
-    },
-    {
-      "hash": "de3b919",
-      "msg": "fix(router): createRoute() + glassmorphism + userSettings schema"
-    },
-    {
-      "hash": "b265e70",
-      "msg": "feat(standalone): decouple OneBrain from vs1 backend — M47 reviewed"
-    },
-    {
-      "hash": "fd740d4",
-      "msg": "fix(vite): resolve missing imports + browser stubs for Tauri WebView"
     }
   ],
   "files_key": {
@@ -198,7 +194,7 @@
   },
   "updated_by": "ace-antigravity-profile-sync (Claude hook)",
   "current_branch": "main",
-  "last_commit_hash": "4484937",
+  "last_commit_hash": "7a775cb",
   "checklist": {
     "phases": {
       "0": {
@@ -220,16 +216,16 @@
         "total": 24
       },
       "3": {
-        "done": 13,
-        "skip": 0,
-        "pending": 24,
+        "done": 33,
+        "skip": 4,
+        "pending": 0,
         "total": 37
       },
       "4": {
-        "done": 0,
-        "skip": 0,
-        "pending": 17,
-        "total": 17
+        "done": 14,
+        "skip": 4,
+        "pending": 4,
+        "total": 22
       },
       "5": {
         "done": 12,
@@ -244,15 +240,15 @@
         "total": 13
       },
       "7": {
-        "done": 0,
+        "done": 9,
         "skip": 0,
-        "pending": 29,
-        "total": 29
+        "pending": 36,
+        "total": 45
       }
     },
-    "total_done": 87,
-    "total_items": 185,
-    "percent": 47
+    "total_done": 138,
+    "total_items": 206,
+    "percent": 67
   },
   "governance": {
     "implemented": true,
