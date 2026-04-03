@@ -102,6 +102,9 @@ import { useRouter } from "@tanstack/react-router";
 import { showError as showErrorToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useVoiceToText } from "@/hooks/useVoiceToText";
+import { useMentionTrigger } from "@/hooks/useMentionTrigger";
+import { MentionDropdown } from "./MentionDropdown";
+
 const showTokenBarAtom = atom(false);
 
 export function ChatInput({ chatId }: { chatId?: number }) {
@@ -261,6 +264,29 @@ export function ChatInput({ chatId }: { chatId?: number }) {
     !isStreaming ? (chatId ?? null) : null,
     "",
   );
+
+  // Mention trigger logic
+  const { 
+    isOpen: isMentionOpen, 
+    position: mentionPosition, 
+    query: mentionQuery, 
+    triggerIndex, 
+    close: closeMention 
+  } = useMentionTrigger(inputValue);
+
+  const handleMentionSelect = useCallback((replacement: string) => {
+    setInputValue(prev => {
+      // Find the last index of @ up to the current selection/focus if possible
+      // For now, we trust the triggerIndex and mentionQuery from the hook
+      // But we need to be careful with the string replacement
+      const lastAt = prev.lastIndexOf("@");
+      if (lastAt === -1) return prev + replacement;
+      
+      const before = prev.slice(0, lastAt);
+      return before + replacement + " ";
+    });
+    closeMention();
+  }, [setInputValue, closeMention]);
 
   const showBanner =
     !isStreaming &&
@@ -926,6 +952,16 @@ export function ChatInput({ chatId }: { chatId?: number }) {
           {showTokenBar && <TokenBar chatId={chatId} />}
         </div>
       </div>
+
+      {/* Mention Dropdown */}
+      {isMentionOpen && (
+        <MentionDropdown
+          onSelect={handleMentionSelect}
+          search={mentionQuery}
+          position={mentionPosition}
+          onClose={closeMention}
+        />
+      )}
 
       {/* Image Generator Dialog */}
       <ImageGeneratorDialog
