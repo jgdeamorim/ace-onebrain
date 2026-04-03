@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T21:06:31.041753+00:00",
+  "updated_at": "2026-04-03T21:07:31Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "4484937",
+      "msg": "chore: sync antigravity state + mission after governance session"
+    },
     {
       "hash": "a1e9bf8",
       "msg": "refactor(governance): Antigravity M47 polish — validation, toast, threshold"

@@ -3,6 +3,7 @@ mod ace_client;
 mod identity;
 mod watcher;
 mod orient;
+mod infra;
 
 use tauri::Manager;
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -236,6 +237,7 @@ pub fn run() {
             identity::start_claude_auth,
             identity::exchange_claude_token,
             orient::ooda_orient,
+            infra::infra_status,
         ])
         .setup(|app| {
             start_debug_bridge(app.handle().clone());

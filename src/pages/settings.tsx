@@ -72,6 +72,7 @@ import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
 import { SECTION_IDS, SETTING_IDS } from "@/lib/settingsSearchIndex";
 import { cn } from "@/lib/utils";
 import { useACEGateway } from "@/hooks/useACEGateway";
+import { useInfraStatus } from "@/hooks/useInfraStatus";
 import {
   POLICY_LEVEL_META,
   POLICY_DOMAIN_META,
@@ -1089,20 +1090,30 @@ export function PoliciesSettings() {
 }
 
 export function InfrastructureSettings() {
-  const vpsData = [
-    { name: "vs1 (Brain/Control)", status: "online", load: "0.24", containers: 12, ip: "161.97.177.38" },
-    { name: "vs2 (Execution/Workers)", status: "online", load: "1.12", containers: 24, ip: "144.91.78.133" },
-  ];
+  const { data: infra, loading, refresh } = useInfraStatus();
 
-  const datastores = [
-    { name: "Qdrant", status: "online", metrics: "6 collections", port: "6333" },
-    { name: "Redis", status: "online", metrics: "1.2k keys", port: "6379" },
-    { name: "MongoDB", status: "online", metrics: "8 databases", port: "27017" },
-  ];
+  const statusColor = (s: string) =>
+    s === "online" ? "emerald" : s === "offline" ? "red" : s === "error" ? "amber" : "zinc";
+
+  const StatusDot = ({ status }: { status: string }) => {
+    const c = statusColor(status);
+    return (
+      <div className="flex items-center gap-1.5">
+        <div className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          `bg-${c}-500`,
+          status === "online" && "animate-pulse"
+        )} />
+        <span className={cn("text-[9px] font-bold uppercase", `text-${c}-500`)}>
+          {status}
+        </span>
+      </div>
+    );
+  };
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* 1. Cloudflare Card */}
+      {/* 1. Cloudflare Card (static config — tunnels are infra-level, not runtime-queryable) */}
       <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
@@ -1111,7 +1122,7 @@ export function InfrastructureSettings() {
           </h3>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
             <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            ONLINE
+            CONFIGURED
           </div>
         </div>
         <div className="space-y-4">
@@ -1120,15 +1131,13 @@ export function InfrastructureSettings() {
             <div className="text-xs font-mono truncate opacity-80">53cf...a21e</div>
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">DNS Records</span>
-            <span className="font-medium">12 active</span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Tunnels</span>
             <div className="flex gap-2">
-              <span className="flex items-center gap-1 text-emerald-500 font-bold uppercase tracking-tight text-[9px]">
-                <div className="h-1 w-1 rounded-full bg-emerald-500" /> ace-main
-              </span>
+              {["ace-main", "qdrant", "mongo"].map((t) => (
+                <span key={t} className="flex items-center gap-1 text-emerald-500 font-bold uppercase tracking-tight text-[9px]">
+                  <div className="h-1 w-1 rounded-full bg-emerald-500" /> {t}
+                </span>
+              ))}
             </div>
           </div>
         </div>
@@ -1141,30 +1150,39 @@ export function InfrastructureSettings() {
             <Server className="h-5 w-5 text-blue-500" />
             VPS Status
           </h3>
+          <button onClick={refresh} className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
+            <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
+          </button>
         </div>
         <div className="space-y-3">
-          {vpsData.map((vps) => (
+          {infra.vps.map((vps) => (
             <div key={vps.ip} className="p-3 rounded-lg bg-accent/10 border border-border/50">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex flex-col">
                   <span className="text-xs font-bold truncate">{vps.name}</span>
                   <span className="text-[10px] text-muted-foreground font-mono">{vps.ip}</span>
                 </div>
-                <span className="text-[9px] font-bold text-emerald-500 uppercase flex items-center gap-1">
-                   <div className="h-1 w-1 rounded-full bg-emerald-500" />
-                   Online
-                </span>
+                <StatusDot status={vps.status} />
               </div>
-              <div className="grid grid-cols-2 gap-4 mt-2">
+              <div className="grid grid-cols-3 gap-4 mt-2">
                 <div>
                   <div className="text-[9px] text-muted-foreground uppercase font-bold">Load Avg</div>
                   <div className="text-xs font-mono">{vps.load}</div>
                 </div>
                 <div>
                   <div className="text-[9px] text-muted-foreground uppercase font-bold">Containers</div>
-                  <div className="text-xs font-mono">{vps.containers}</div>
+                  <div className="text-xs font-mono">{vps.containers || "—"}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Latency</div>
+                  <div className="text-xs font-mono">{vps.latency_ms ? `${vps.latency_ms}ms` : "—"}</div>
                 </div>
               </div>
+              {vps.error && (
+                <div className="text-[10px] text-red-400 bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-1.5 mt-2 truncate">
+                  {vps.error}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -1177,25 +1195,38 @@ export function InfrastructureSettings() {
             <Database className="h-5 w-5 text-purple-500" />
             Datastores
           </h3>
+          {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
         </div>
         <div className="space-y-3">
-          {datastores.map((db) => (
-            <div key={db.name} className="flex items-center justify-between p-2.5 rounded-lg bg-accent/10 border border-border/30 hover:bg-accent/20 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded bg-background border border-border flex items-center justify-center">
-                  <Database className="h-4 w-4 opacity-40 group-hover:text-purple-500 transition-colors" />
+          {infra.datastores.map((db) => {
+            const c = statusColor(db.status);
+            return (
+              <div key={db.name} className="flex items-center justify-between p-2.5 rounded-lg bg-accent/10 border border-border/30 hover:bg-accent/20 transition-colors group">
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded bg-background border border-border flex items-center justify-center">
+                    <Database className={cn("h-4 w-4 opacity-40 transition-colors", `group-hover:text-${c}-500`)} />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold">{db.name}</div>
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-2">
+                      {db.metrics}
+                      {db.latency_ms > 0 && (
+                        <span className="text-[9px] opacity-50">{db.latency_ms}ms</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-sm font-semibold">{db.name}</div>
-                  <div className="text-[10px] text-muted-foreground">{db.metrics}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono opacity-40">:{db.port}</span>
+                  <div className={cn(
+                    "h-2 w-2 rounded-full",
+                    `bg-${c}-500`,
+                    db.status === "online" && `shadow-[0_0_8px_rgba(16,185,129,0.4)]`,
+                  )} />
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono opacity-40">{db.port}</span>
-                <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]" />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
