@@ -250,10 +250,17 @@ function extractFilePaths(taskSpec: string, section: string): string[] {
 
   const paths: string[] = [];
   for (let i = sectionIdx + 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line.startsWith("-")) break;
-    const p = line.replace(/^-\s*/, "").replace(/['"]/g, "").trim();
-    if (p && p !== "[]" && !p.startsWith("#")) paths.push(p);
+    const line = lines[i];
+    const indent = line.length - line.trimStart().length;
+    // A zero-indent non-empty line that doesn't start with "-" closes the section
+    if (indent === 0 && line.trim() && !line.trim().startsWith("-")) break;
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("-")) continue;
+    const p = trimmed.replace(/^-\s*/, "").replace(/['"]/g, "").trim();
+    // Only accept strings that look like file paths (contain / \ or .)
+    if (p && p !== "[]" && !p.startsWith("#") && /[/\\.]/.test(p)) {
+      paths.push(p);
+    }
   }
   return paths;
 }

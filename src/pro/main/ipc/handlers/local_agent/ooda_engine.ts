@@ -475,6 +475,18 @@ export class OODAEngine {
     snapshotBefore: FileSnapshot[],
     appPath: string,
   ): Promise<DiffScore> {
+    // M47 fix: empty baseline → score 0 (not implicit 0.5 from diffScoreEngine).
+    // Prevents auto-evolution from promoting code that was never properly compared.
+    if (snapshotBefore.length === 0) {
+      logger.warn("scoreAct: empty snapshotBefore — returning score=0 (empty_baseline)");
+      return {
+        score: 0,
+        reason: "empty_baseline",
+        changedFiles: 0,
+        additions: 0,
+        deletions: 0,
+      } as unknown as DiffScore;
+    }
     const snapshotAfter = await this.observe(appPath);
     return this.diffScoreEngine.score(snapshotBefore, snapshotAfter);
   }
