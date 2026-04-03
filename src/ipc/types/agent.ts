@@ -223,14 +223,15 @@ export const agentEvents = {
       requestId: z.string(),
       steps: z.array(z.object({
         toolName: z.string(),
-        input: z.unknown().optional(),
-        output: z.unknown().optional(),
+        // M47 fix: truncate input/output to 50KB max to prevent IPC jank from large payloads
+        input: z.string().max(50_000).optional(),
+        output: z.string().max(50_000).optional(),
         durationMs: z.number().optional(),
         status: z.enum(["success", "error", "aborted"]),
         worktreePath: z.string().optional(),
         cycleId: z.string().optional(),
         generatedBy: z.string().optional(),
-      })),
+      })).max(500), // M47 fix: cap steps array to prevent unbounded growth per event
       status: z.enum(["active", "done", "aborted", "error"]),
       createdAt: z.string(),
     }),

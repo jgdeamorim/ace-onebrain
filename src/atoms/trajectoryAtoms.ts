@@ -8,8 +8,10 @@ import { atom } from "jotai";
  */
 export interface TrajectoryStep {
   toolName: string;
-  input?: unknown;
-  output?: unknown;
+  /** Truncated to 50KB max — M47 review: prevent IPC jank from large payloads */
+  input?: string;
+  /** Truncated to 50KB max — M47 review: prevent IPC jank from large payloads */
+  output?: string;
   durationMs?: number;
   status: "success" | "error" | "aborted";
   worktreePath?: string;

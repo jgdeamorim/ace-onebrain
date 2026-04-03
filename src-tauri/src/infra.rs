@@ -1,5 +1,6 @@
 /// Infrastructure health checks — probes datastores and VPS connectivity.
 /// Each check has a 4s timeout so the UI never blocks for long.
+/// M47 review (0.79): MongoDB singleton, vs2 probe, Redis AUTH handling.
 
 use serde::Serialize;
 
@@ -16,6 +17,38 @@ fn mongodb_url() -> String {
 fn redis_addr() -> String {
     std::env::var("REDIS_URL").unwrap_or_else(|_| "127.0.0.1:6379".to_string())
 }
+
+/// vs2 probe target — SSH tunnel or direct IP
+fn vs2_addr() -> String {
+    std::env::var("VS2_PROBE_ADDR").unwrap_or_else(|_| "144.91.78.133:22".to_string())
+}
+
+// =============================================================================
+// MongoDB Singleton — M47 fix: avoid leaking connection pool + monitor threads
+// =============================================================================
+
+static MONGO_CLIENT: std::sync::OnceLock<mongodb::Client> = std::sync::OnceLock::new();
+
+async fn get_mongo_client() -> Result<&'static mongodb::Client, String> {
+    if let Some(client) = MONGO_CLIENT.get() {
+        return Ok(client);
+    }
+    let url = mongodb_url();
+    let mut opts = mongodb::options::ClientOptions::parse(&url)
+        .await
+        .map_err(|e| format!("MongoDB parse error: {}", e))?;
+    opts.connect_timeout = Some(std::time::Duration::from_secs(PROBE_TIMEOUT));
+    opts.server_selection_timeout = Some(std::time::Duration::from_secs(PROBE_TIMEOUT));
+    let client = mongodb::Client::with_options(opts)
+        .map_err(|e| format!("MongoDB client error: {}", e))?;
+    // OnceLock::set may race — that's fine, both clients are valid, loser gets dropped
+    let _ = MONGO_CLIENT.set(client);
+    Ok(MONGO_CLIENT.get().unwrap())
+}
+
+// =============================================================================
+// Structs
+// =============================================================================
 
 #[derive(Serialize)]
 struct DatastoreStatus {
@@ -46,6 +79,10 @@ struct InfraResult {
     checked_at: String,
 }
 
+// =============================================================================
+// Probes
+// =============================================================================
+
 async fn check_qdrant() -> DatastoreStatus {
     let url = qdrant_url();
     let port = url.split(':').last().unwrap_or("6333").to_string();
@@ -66,7 +103,6 @@ async fn check_qdrant() -> DatastoreStatus {
         Ok(resp) if resp.status().is_success() => {
             let latency = start.elapsed().as_millis() as u64;
             let body = resp.text().await.unwrap_or_default();
-            // Parse collection count from Qdrant response
             let count = serde_json::from_str::<serde_json::Value>(&body)
                 .ok()
                 .and_then(|v| v.get("result")?.get("collections")?.as_array().map(|a| a.len()))
@@ -96,23 +132,11 @@ async fn check_mongodb() -> DatastoreStatus {
         .split('/').next().unwrap_or("27018").to_string();
     let start = std::time::Instant::now();
 
-    let opts = match mongodb::options::ClientOptions::parse(&url).await {
-        Ok(mut o) => {
-            o.connect_timeout = Some(std::time::Duration::from_secs(PROBE_TIMEOUT));
-            o.server_selection_timeout = Some(std::time::Duration::from_secs(PROBE_TIMEOUT));
-            o
-        }
-        Err(e) => return DatastoreStatus {
-            name: "MongoDB".into(), status: "error".into(),
-            metrics: "—".into(), port, latency_ms: 0, error: Some(e.to_string()),
-        },
-    };
-
-    let client = match mongodb::Client::with_options(opts) {
+    let client = match get_mongo_client().await {
         Ok(c) => c,
         Err(e) => return DatastoreStatus {
             name: "MongoDB".into(), status: "error".into(),
-            metrics: "—".into(), port, latency_ms: 0, error: Some(e.to_string()),
+            metrics: "—".into(), port, latency_ms: 0, error: Some(e),
         },
     };
 
@@ -138,30 +162,36 @@ async fn check_redis() -> DatastoreStatus {
     let port = addr.split(':').last().unwrap_or("6379").to_string();
     let start = std::time::Instant::now();
 
-    // Simple TCP + PING/PONG check (no redis crate needed)
     match tokio::time::timeout(
         std::time::Duration::from_secs(PROBE_TIMEOUT),
         tokio::net::TcpStream::connect(&addr),
     ).await {
         Ok(Ok(stream)) => {
             use tokio::io::{AsyncWriteExt, AsyncReadExt};
-            let latency_connect = start.elapsed().as_millis() as u64;
-            // Send PING command in RESP protocol
             let mut stream = stream;
             if let Err(e) = stream.write_all(b"*1\r\n$4\r\nPING\r\n").await {
                 return DatastoreStatus {
                     name: "Redis".into(), status: "error".into(),
-                    metrics: "—".into(), port, latency_ms: latency_connect,
+                    metrics: "—".into(), port, latency_ms: start.elapsed().as_millis() as u64,
                     error: Some(format!("write failed: {}", e)),
                 };
             }
-            let mut buf = [0u8; 64];
+            let mut buf = [0u8; 128];
             match stream.read(&mut buf).await {
                 Ok(n) if n > 0 => {
                     let resp = String::from_utf8_lossy(&buf[..n]);
                     let latency = start.elapsed().as_millis() as u64;
+
+                    // M47 fix: detect NOAUTH / AUTH required responses
+                    if resp.contains("NOAUTH") || resp.contains("Authentication") {
+                        return DatastoreStatus {
+                            name: "Redis".into(), status: "error".into(),
+                            metrics: "—".into(), port, latency_ms: latency,
+                            error: Some("AUTH required (REQUIREPASS set)".into()),
+                        };
+                    }
+
                     if resp.contains("PONG") {
-                        // Try to get dbsize
                         let _ = stream.write_all(b"*1\r\n$6\r\nDBSIZE\r\n").await;
                         let mut buf2 = [0u8; 64];
                         let keys = match stream.read(&mut buf2).await {
@@ -259,14 +289,67 @@ async fn check_vps_vs1() -> VpsStatus {
     }
 }
 
+/// M47 fix: vs2 probe — TCP connect to SSH port (or configurable via VS2_PROBE_ADDR)
+async fn check_vps_vs2() -> VpsStatus {
+    let addr = vs2_addr();
+    let ip = addr.split(':').next().unwrap_or("144.91.78.133").to_string();
+    let start = std::time::Instant::now();
+
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(PROBE_TIMEOUT),
+        tokio::net::TcpStream::connect(&addr),
+    ).await {
+        Ok(Ok(mut stream)) => {
+            let latency = start.elapsed().as_millis() as u64;
+            // Read SSH banner if available (e.g. "SSH-2.0-OpenSSH_9.2p1")
+            let mut buf = [0u8; 64];
+            use tokio::io::AsyncReadExt;
+            let banner = match tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                stream.read(&mut buf),
+            ).await {
+                Ok(Ok(n)) if n > 0 => {
+                    let s = String::from_utf8_lossy(&buf[..n]);
+                    if s.starts_with("SSH-") { "SSH OK".to_string() } else { "TCP OK".to_string() }
+                }
+                _ => "TCP OK".to_string(),
+            };
+            VpsStatus {
+                name: "vs2 (Execution/Workers)".into(), role: "execution".into(),
+                ip, status: "online".into(),
+                load: banner, containers: 0, latency_ms: latency,
+                error: None,
+            }
+        }
+        Ok(Err(e)) => VpsStatus {
+            name: "vs2 (Execution/Workers)".into(), role: "execution".into(),
+            ip, status: "offline".into(),
+            load: "—".into(), containers: 0,
+            latency_ms: start.elapsed().as_millis() as u64,
+            error: Some(e.to_string()),
+        },
+        Err(_) => VpsStatus {
+            name: "vs2 (Execution/Workers)".into(), role: "execution".into(),
+            ip, status: "offline".into(),
+            load: "—".into(), containers: 0,
+            latency_ms: PROBE_TIMEOUT * 1000,
+            error: Some("timeout".into()),
+        },
+    }
+}
+
+// =============================================================================
+// Tauri Command
+// =============================================================================
+
 #[tauri::command]
 pub async fn infra_status() -> Result<String, String> {
-    // Run all checks concurrently
-    let (qdrant, mongo, redis, vs1) = tokio::join!(
+    let (qdrant, mongo, redis, vs1, vs2) = tokio::join!(
         check_qdrant(),
         check_mongodb(),
         check_redis(),
         check_vps_vs1(),
+        check_vps_vs2(),
     );
 
     let checked_at = std::time::SystemTime::now()
@@ -276,7 +359,7 @@ pub async fn infra_status() -> Result<String, String> {
 
     let result = InfraResult {
         datastores: vec![qdrant, mongo, redis],
-        vps: vec![vs1],
+        vps: vec![vs1, vs2],
         checked_at,
     };
 

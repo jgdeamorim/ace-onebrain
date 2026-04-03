@@ -7,6 +7,8 @@ import type {
 import type { ListedApp } from "@/ipc/types/app";
 import type { Getter, Setter } from "jotai";
 import { atom } from "jotai";
+import { brainStateByChatIdAtom } from "./brainAtoms";
+import { trajectoryByChatIdAtom } from "./trajectoryAtoms";
 
 // Per-chat atoms implemented with maps keyed by chatId
 export const chatMessagesByIdAtom = atom<Map<number, Message[]>>(new Map());
@@ -183,6 +185,7 @@ export const closeMultipleTabsAtom = atom(
   },
 );
 // Remove a chat ID from all tracking (used when chat is deleted)
+// M47 fix: also cleans trajectory + brain state maps to prevent memory bloat
 export const removeChatIdFromAllTrackingAtom = atom(
   null,
   (get, set, chatId: number) => {
@@ -193,6 +196,15 @@ export const removeChatIdFromAllTrackingAtom = atom(
     removeFromClosedSet(get, set, chatId);
     // Also remove from session tracking
     removeFromSessionSet(get, set, [chatId]);
+    // Clean up per-chat Maps to prevent memory bloat in long sessions
+    for (const mapAtom of [brainStateByChatIdAtom, trajectoryByChatIdAtom]) {
+      const current = get(mapAtom);
+      if (current.has(chatId)) {
+        const next = new Map(current);
+        next.delete(chatId);
+        set(mapAtom, next);
+      }
+    }
   },
 );
 
