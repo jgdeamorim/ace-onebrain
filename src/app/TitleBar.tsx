@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { ipc } from "@/ipc/types";
 import { useSystemPlatform } from "@/hooks/useSystemPlatform";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Tooltip,
   TooltipContent,
@@ -70,7 +71,7 @@ export const TitleBar = () => {
 
   return (
     <>
-      <div className="@container z-11 w-full h-11 pt-3 bg-(--sidebar) absolute top-0 left-0 app-region-drag flex items-center">
+      <div className="@container z-11 w-full h-[30px] bg-(--sidebar) absolute top-0 left-0 app-region-drag flex items-center" data-tauri-drag-region>
         <div className={`${showWindowControls ? "pl-2" : "pl-18"}`}></div>
 
         <img src={logo} alt="OneBrain Logo" className="w-6 h-6 mr-0.5 ml-2" />
@@ -109,77 +110,64 @@ export const TitleBar = () => {
 
 function WindowsControls() {
   const { isDarkMode } = useTheme();
+  const [isMaximized, setIsMaximized] = useState(false);
+  const fg = isDarkMode ? "#cccccc" : "#616161";
 
-  const minimizeWindow = () => {
-    ipc.system.minimizeWindow();
-  };
+  useEffect(() => {
+    const win = getCurrentWindow();
+    win.isMaximized().then(setIsMaximized);
+    const unlisten = win.onResized(() => {
+      win.isMaximized().then(setIsMaximized);
+    });
+    return () => { unlisten.then(fn => fn()); };
+  }, []);
 
-  const maximizeWindow = () => {
-    ipc.system.maximizeWindow();
-  };
-
-  const closeWindow = () => {
-    ipc.system.closeWindow();
-  };
+  const minimize = () => getCurrentWindow().minimize();
+  const toggleMaximize = () => getCurrentWindow().toggleMaximize();
+  const close = () => getCurrentWindow().close();
 
   return (
-    <div className="ml-auto flex no-app-region-drag">
+    <div className="flex no-app-region-drag h-full">
+      {/* Minimize */}
       <button
-        className="w-10 h-10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-        onClick={minimizeWindow}
+        className="w-[46px] h-full flex items-center justify-center hover:bg-[rgba(128,128,128,0.2)] transition-colors"
+        onClick={minimize}
         aria-label="Minimize"
       >
-        <svg
-          width="12"
-          height="1"
-          viewBox="0 0 12 1"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            width="12"
-            height="1"
-            fill={isDarkMode ? "#ffffff" : "#000000"}
-          />
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+          <path d="M11,4.399 L0,4.399 L0,5.449 L11,5.449 Z" fill={fg} />
         </svg>
       </button>
+
+      {/* Maximize / Restore */}
       <button
-        className="w-10 h-10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-        onClick={maximizeWindow}
-        aria-label="Maximize"
+        className="w-[46px] h-full flex items-center justify-center hover:bg-[rgba(128,128,128,0.2)] transition-colors"
+        onClick={toggleMaximize}
+        aria-label={isMaximized ? "Restore" : "Maximize"}
       >
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            x="0.5"
-            y="0.5"
-            width="11"
-            height="11"
-            stroke={isDarkMode ? "#ffffff" : "#000000"}
-          />
-        </svg>
+        {isMaximized ? (
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <path d="M3,1 L3,0 L11,0 L11,8 L10,8 L10,1 Z" fill={fg} />
+            <rect x="0" y="2" width="9" height="9" stroke={fg} strokeWidth="1" fill="none" />
+          </svg>
+        ) : (
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <rect x="0.5" y="0.5" width="10" height="10" stroke={fg} strokeWidth="1" fill="none" />
+          </svg>
+        )}
       </button>
+
+      {/* Close */}
       <button
-        className="w-10 h-10 flex items-center justify-center hover:bg-red-500 transition-colors"
-        onClick={closeWindow}
+        className="w-[46px] h-full flex items-center justify-center hover:bg-[#c42b1c] group transition-colors"
+        onClick={close}
         aria-label="Close"
       >
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
           <path
-            d="M1 1L11 11M1 11L11 1"
-            stroke={isDarkMode ? "#ffffff" : "#000000"}
-            strokeWidth="1.5"
+            d="M6.279,5.5 L11,10.221 L10.221,11 L5.5,6.279 L0.779,11 L0,10.221 L4.721,5.5 L0,0.779 L0.779,0 L5.5,4.721 L10.221,0 L11,0.779 Z"
+            fill={fg}
+            className="group-hover:fill-white"
           />
         </svg>
       </button>
