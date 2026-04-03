@@ -25,7 +25,6 @@ import { AutoExpandPreviewSwitch } from "@/components/AutoExpandPreviewSwitch";
 import { ChatEventNotificationSwitch } from "@/components/ChatEventNotificationSwitch";
 import { AutoUpdateSwitch } from "@/components/AutoUpdateSwitch";
 import { ReleaseChannelSelector } from "@/components/ReleaseChannelSelector";
-import { NeonIntegration } from "@/components/NeonIntegration";
 import { RuntimeModeSelector } from "@/components/RuntimeModeSelector";
 import { NodePathSelector } from "@/components/NodePathSelector";
 import { ToolsMcpSettings } from "@/components/settings/ToolsMcpSettings";
@@ -137,9 +136,6 @@ export default function SettingsPage() {
               </div>
               <div id={SETTING_IDS.supabase}>
                 <SupabaseIntegration />
-              </div>
-              <div id={SETTING_IDS.neon}>
-                <NeonIntegration />
               </div>
             </div>
           </div>

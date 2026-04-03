@@ -93,7 +93,7 @@ function deepHello() {
       supabaseOrganizationSlug: null,
       messageId: 1,
       isSharedModulesChanged: false,
-      isDyadPro: false,
+      isBrainPro: true,
       todos: [],
       dyadRequestId: "test-request",
       fileEditTracker: {},

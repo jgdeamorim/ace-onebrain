@@ -199,13 +199,6 @@ export const SupabaseSchema = z.object({
 });
 export type Supabase = z.infer<typeof SupabaseSchema>;
 
-export const NeonSchema = z.object({
-  accessToken: SecretSchema.optional(),
-  refreshToken: SecretSchema.optional(),
-  expiresIn: z.number().optional(),
-  tokenTimestamp: z.number().optional(),
-});
-export type Neon = z.infer<typeof NeonSchema>;
 
 export const ExperimentsSchema = z.object({
   // Deprecated
@@ -304,7 +297,6 @@ const BaseUserSettingsFields = {
   githubAccessToken: SecretSchema.optional(),
   vercelAccessToken: SecretSchema.optional(),
   supabase: SupabaseSchema.optional(),
-  neon: NeonSchema.optional(),
   autoApproveChanges: z.boolean().optional(),
   telemetryConsent: z.enum(["opted_in", "opted_out", "unset"]).optional(),
   telemetryUserId: z.string().optional(),
@@ -466,10 +458,6 @@ export function migrateStoredSettings(
   };
 }
 
-// Pro is always active — kept for backward compatibility
-export function isDyadProEnabled(_settings: UserSettings): boolean {
-  return true;
-}
 
 export function hasBrainProKey(settings: UserSettings): boolean {
   return !!settings.providerSettings?.auto?.apiKey?.value;

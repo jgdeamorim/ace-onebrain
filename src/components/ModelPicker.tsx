@@ -1,4 +1,4 @@
-import { isDyadProEnabled, type LargeLanguageModel } from "@/lib/schemas";
+import { type LargeLanguageModel } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -115,14 +115,6 @@ export function ModelPicker() {
       ? modelsByProviders["auto"].filter((model) => {
           if (
             settings &&
-            !isDyadProEnabled(settings) &&
-            ["turbo", "value"].includes(model.apiName)
-          ) {
-            return false;
-          }
-          if (
-            settings &&
-            isDyadProEnabled(settings) &&
             model.apiName === "free"
           ) {
             return false;
@@ -154,7 +146,7 @@ export function ModelPicker() {
     const provider = providers?.find((p) => p.id === providerId);
     return !(provider && provider.secondary);
   });
-  if (settings && isDyadProEnabled(settings)) {
+  if (settings) {
     primaryProviders.unshift(["auto", TURBO_MODELS]);
   }
   const secondaryProviders = providerEntries.filter(([providerId, models]) => {
@@ -292,7 +284,6 @@ export function ModelPicker() {
                   // we will use the paid models (in OneBrain Pro backend) which
                   // don't have the free limitations.
                   if (
-                    isDyadProEnabled(settings) &&
                     model.apiName.endsWith(":free")
                   ) {
                     return false;
@@ -311,8 +302,7 @@ export function ModelPicker() {
                         <div className="flex items-center gap-2">
                           <span>{providerDisplayName}</span>
                           {provider?.type === "cloud" &&
-                            !provider?.secondary &&
-                            isDyadProEnabled(settings) && (
+                            !provider?.secondary && (
                               <span className="text-[10px] bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-600 bg-[length:200%_100%] animate-[shimmer_5s_ease-in-out_infinite] text-white px-1.5 py-0.5 rounded-full font-medium">
                                 Pro
                               </span>

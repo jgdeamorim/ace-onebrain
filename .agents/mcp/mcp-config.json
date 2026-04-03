@@ -7,15 +7,15 @@
         "QDRANT_URL": "http://localhost:6333",
         "QDRANT_API_KEY": ""
       },
-      "description": "Semantic memory — knowledge_items, skills_manifest, generation_history"
+      "description": "Semantic memory — CF tunnel qdrant.progesta.com.br → vs1:6340 (18K+ points). Para MCP usa localhost via SSH forward backup."
     },
     "onebrain-redis": {
       "command": "npx",
       "args": ["-y", "mcp-redis"],
       "env": {
-        "REDIS_URL": "redis://localhost:6380"
+        "REDIS_URL": "redis://localhost:6379"
       },
-      "description": "Real-time state — brain state pub/sub, worktree status, budget tracking"
+      "description": "Local cache Redis — syncs with VPS. Speed layer."
     },
     "onebrain-mongodb": {
       "command": "npx",
@@ -23,7 +23,7 @@
       "env": {
         "MONGO_URI": "mongodb://localhost:27018"
       },
-      "description": "Persistent storage — onebrain db (schema migration pending)"
+      "description": "Persistent storage — CF tunnel mongo.progesta.com.br → vs1:27020. cloudflared access tcp local."
     }
   }
 }
