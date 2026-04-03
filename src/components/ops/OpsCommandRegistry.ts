@@ -21,8 +21,10 @@ export interface OpsCommand {
   icon: LucideIcon;
   category: OpsCategory;
   tauriCommand: string;
-  args?: Record<string, unknown>;
+  args?: Record<string, string | number | boolean>;
   requiresConfirm: boolean;
+  promptPlaceholder?: string;
+  promptPattern?: string;
   outputMode: OpsOutputMode;
 }
 
@@ -97,6 +99,8 @@ export const OPS_COMMANDS: OpsCommand[] = [
     tauriCommand: "ace_restart_container",
     args: { name: "" },
     requiresConfirm: true,
+    promptPlaceholder: "Container name (e.g. ace-engine)",
+    promptPattern: "^[a-zA-Z0-9][a-zA-Z0-9\\-_]{0,63}$",
     outputMode: "text",
   },
 

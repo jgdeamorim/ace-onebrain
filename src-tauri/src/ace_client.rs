@@ -212,10 +212,13 @@ const VAL_SERVICES: &[&str] = &[
 #[tauri::command]
 pub async fn ace_logs(service: String, lines: Option<u32>) -> Result<String, String> {
     if is_standalone() {
-        return Ok(format!(
-            r#"{{"_standalone":true,"service":"{}","lines":[],"note":"Log retrieval unavailable in standalone mode"}}"#,
-            service
-        ));
+        let stub = serde_json::json!({
+            "_standalone": true,
+            "service": service,
+            "lines": [],
+            "note": "Log retrieval unavailable in standalone mode"
+        });
+        return Ok(stub.to_string());
     }
     if !VAL_SERVICES.contains(&service.as_str()) {
         return Err(format!("Invalid service name: {}", service));

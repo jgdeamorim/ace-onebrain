@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T22:10:22.601640+00:00",
+  "updated_at": "2026-04-03T22:12:01Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "f7ad5e5",
+      "msg": "feat: OpsPanel — typed operational commands (4.2.5-4.2.9)"
+    },
     {
       "hash": "7a775cb",
       "msg": "fix: M47 adversarial review 0.79 — 4 mandatory fixes"

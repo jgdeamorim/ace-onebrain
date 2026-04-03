@@ -117,9 +117,12 @@ export function OpsPanel() {
                 if (e.key === "Enter") submitPrompt();
                 if (e.key === "Escape") cancelPrompt();
               }}
-              placeholder="Container name (e.g. ace-engine)"
+              placeholder={promptDialog.command.promptPlaceholder ?? "Enter value..."}
               className="w-full px-3 py-2 rounded-lg bg-accent/20 border border-border text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
+            {promptDialog.command.promptPattern && inputValue.trim() && !new RegExp(promptDialog.command.promptPattern).test(inputValue.trim()) && (
+              <p className="text-[10px] text-red-400 mt-1.5">Invalid format</p>
+            )}
             <div className="flex justify-end gap-2 mt-4">
               <button
                 onClick={cancelPrompt}
@@ -129,7 +132,11 @@ export function OpsPanel() {
               </button>
               <button
                 onClick={submitPrompt}
-                disabled={!inputValue.trim()}
+                disabled={
+                  !inputValue.trim() ||
+                  (!!promptDialog.command.promptPattern &&
+                    !new RegExp(promptDialog.command.promptPattern).test(inputValue.trim()))
+                }
                 className="px-3 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40"
               >
                 Execute
