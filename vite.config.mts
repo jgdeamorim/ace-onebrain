@@ -33,8 +33,8 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
       // Stub Node.js/Electron-only modules so they don't crash the WebView
       "electron": path.resolve(__dirname, "src/stubs/electron.ts"),
-      "electron-log": path.resolve(__dirname, "src/stubs/electron-log.ts"),
-      "electron-log/main": path.resolve(__dirname, "src/stubs/electron-log.ts"),
+      "electron-log": path.resolve(__dirname, "src/lib/logger.ts"),
+      "electron-log/main": path.resolve(__dirname, "src/lib/logger.ts"),
     },
   },
 

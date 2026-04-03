@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T22:12:01Z",
+  "updated_at": "2026-04-03T22:17:13Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "4291dd0",
+      "msg": "fix: M47 0.89 mandatory — stub JSON injection + promptPlaceholder + frontend regex"
+    },
+    {
       "hash": "f7ad5e5",
       "msg": "feat: OpsPanel — typed operational commands (4.2.5-4.2.9)"
     },
@@ -138,10 +142,6 @@
     {
       "hash": "abf3ad8",
       "msg": "feat: fase 3 sprint 7 — settings sidebar 6 tabs + ACE Control + Infrastructure cards"
-    },
-    {
-      "hash": "b923ced",
-      "msg": "refactor: fase 2 cleanup — Neon removed, isDyadPro inlined, docker local deleted, MCP→VPS"
     }
   ],
   "files_key": {
@@ -198,7 +198,7 @@
   },
   "updated_by": "ace-antigravity-profile-sync (Claude hook)",
   "current_branch": "main",
-  "last_commit_hash": "7a775cb",
+  "last_commit_hash": "f7ad5e5",
   "checklist": {
     "phases": {
       "0": {
