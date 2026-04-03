@@ -6,46 +6,24 @@
       "env": {
         "QDRANT_URL": "http://127.0.0.1:6333",
         "QDRANT_API_KEY": ""
-      }
+      },
+      "description": "Via CF tunnel qdrant.progesta.com.br → vs1:6340"
     },
     "onebrain-redis": {
       "command": "npx",
       "args": ["-y", "mcp-redis"],
       "env": {
-        "REDIS_URL": "redis://127.0.0.1:6380"
-      }
+        "REDIS_URL": "redis://127.0.0.1:6379"
+      },
+      "description": "Local cache Redis"
     },
     "onebrain-mongodb": {
       "command": "npx",
       "args": ["-y", "mcp-mongo-server"],
       "env": {
         "MONGO_URI": "mongodb://127.0.0.1:27018"
-      }
-    },
-    "ace-qdrant": {
-      "disabled": true,
-      "command": "npx",
-      "args": ["-y", "@qdrant/mcp-server-qdrant"],
-      "env": {
-        "QDRANT_URL": "http://161.97.177.38:6340",
-        "QDRANT_API_KEY": ""
-      }
-    },
-    "ace-redis": {
-      "disabled": true,
-      "command": "npx",
-      "args": ["-y", "mcp-redis"],
-      "env": {
-        "REDIS_URL": "redis://161.97.177.38:6385"
-      }
-    },
-    "ace-mongodb": {
-      "disabled": true,
-      "command": "npx",
-      "args": ["-y", "mcp-mongo-server"],
-      "env": {
-        "MONGO_URI": "mongodb://161.97.177.38:27020"
-      }
+      },
+      "description": "Via CF tunnel mongo.progesta.com.br → vs1:27020"
     }
   }
 }

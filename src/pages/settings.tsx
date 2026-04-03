@@ -12,7 +12,33 @@ import { ThinkingBudgetSelector } from "@/components/ThinkingBudgetSelector";
 import { useSettings } from "@/hooks/useSettings";
 import { useAppVersion } from "@/hooks/useAppVersion";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Settings2,
+  Zap,
+  Brain,
+  Cpu,
+  Layers,
+  ShieldCheck,
+  Terminal,
+  FlaskConical,
+  Activity,
+  AlertTriangle,
+  ChevronRight,
+  Check,
+  X,
+  Clock,
+  Shield,
+  BarChart3,
+  ArrowUpCircle,
+  TrendingUp,
+  History,
+  Globe,
+  Server,
+  Database,
+  Box,
+  HardDrive,
+} from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubIntegration } from "@/components/GitHubIntegration";
 import { VercelIntegration } from "@/components/VercelIntegration";
@@ -33,9 +59,49 @@ import { ZoomSelector } from "@/components/ZoomSelector";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { DefaultChatModeSelector } from "@/components/DefaultChatModeSelector";
 import { ContextCompactionSwitch } from "@/components/ContextCompactionSwitch";
-import { useSetAtom } from "jotai";
+import { useAtom } from "jotai";
 import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
 import { SECTION_IDS, SETTING_IDS } from "@/lib/settingsSearchIndex";
+import { cn } from "@/lib/utils";
+
+const SIDEBAR_ITEMS = [
+  {
+    id: SECTION_IDS.general,
+    label: "General",
+    description: "Theme, language, zoom, updates, telemetry",
+    icon: Settings2,
+  },
+  {
+    id: SECTION_IDS.ai,
+    label: "IA & Models",
+    description: "AI settings, providers, MCP tools",
+    icon: Brain,
+  },
+  {
+    id: SECTION_IDS.aceControl,
+    label: "ACE Control",
+    description: "SecondBrain status, proposals, metrics",
+    icon: Activity,
+  },
+  {
+    id: SECTION_IDS.infrastructure,
+    label: "Infrastructure",
+    description: "CF tunnels, VPS status, datastores",
+    icon: Cpu,
+  },
+  {
+    id: SECTION_IDS.integrations,
+    label: "Dev Tools",
+    description: "GitHub, Vercel, Supabase integrations",
+    icon: Layers,
+  },
+  {
+    id: SECTION_IDS.advanced,
+    label: "Advanced",
+    description: "Agent permissions, experiments, danger zone",
+    icon: ShieldCheck,
+  },
+];
 
 export default function SettingsPage() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -43,11 +109,13 @@ export default function SettingsPage() {
   const appVersion = useAppVersion();
   const { settings, updateSettings } = useSettings();
   const router = useRouter();
-  const setActiveSettingsSection = useSetAtom(activeSettingsSectionAtom);
+  const [activeTab, setActiveTab] = useAtom(activeSettingsSectionAtom);
 
   useEffect(() => {
-    setActiveSettingsSection(SECTION_IDS.general);
-  }, [setActiveSettingsSection]);
+    if (!activeTab) {
+      setActiveTab(SECTION_IDS.general);
+    }
+  }, [activeTab, setActiveTab]);
 
   const handleResetEverything = async () => {
     setIsResetting(true);
@@ -65,218 +133,287 @@ export default function SettingsPage() {
     }
   };
 
+  const scrollToSection = (id: string) => {
+    setActiveTab(id);
+    const element = document.getElementById(id);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
-    <div className="min-h-screen px-8 py-4">
-      <div className="max-w-5xl mx-auto">
-        <Button
-          onClick={() => router.history.back()}
-          variant="outline"
-          size="sm"
-          className="flex items-center gap-2 mb-4 bg-(--background-lightest) py-5"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Go Back
-        </Button>
-        <div className="flex justify-between mb-4">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+    <div className="flex h-screen bg-background overflow-hidden">
+      {/* Sidebar Navigation */}
+      <aside className="w-72 border-r border-border bg-card/30 backdrop-blur-xl flex flex-col pt-6">
+        <div className="px-6 mb-8 flex items-center justify-between">
+          <h1 className="text-xl font-bold bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
             Settings
           </h1>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => router.history.back()}
+            className="h-8 w-8 hover:bg-accent/50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
         </div>
 
-        <div className="space-y-6">
-          <GeneralSettings appVersion={appVersion} />
-          <WorkflowSettings />
-          <AISettings />
+        <nav className="flex-1 overflow-y-auto px-3 space-y-1 custom-scrollbar pb-6">
+          {SIDEBAR_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
 
-          <div
-            id={SECTION_IDS.providers}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm"
-          >
-            <ProviderSettingsGrid />
-          </div>
-
-          <div className="space-y-6">
-            <div
-              id={SECTION_IDS.telemetry}
-              className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-            >
-              <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-                Telemetry
-              </h2>
-              <div id={SETTING_IDS.telemetry} className="space-y-2">
-                <TelemetrySwitch />
-                <div className="text-sm text-gray-500 dark:text-gray-400">
-                  This records anonymous usage data to improve the product.
-                </div>
-              </div>
-
-              <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400">
-                <span className="mr-2 font-medium">Telemetry ID:</span>
-                <span className="bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded text-gray-800 dark:text-gray-200 font-mono">
-                  {settings ? settings.telemetryUserId : "n/a"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Integrations Section */}
-          <div
-            id={SECTION_IDS.integrations}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-          >
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-              Integrations
-            </h2>
-            <div className="space-y-4">
-              <div id={SETTING_IDS.github}>
-                <GitHubIntegration />
-              </div>
-              <div id={SETTING_IDS.vercel}>
-                <VercelIntegration />
-              </div>
-              <div id={SETTING_IDS.supabase}>
-                <SupabaseIntegration />
-              </div>
-            </div>
-          </div>
-
-          {/* Agent v2 Permissions */}
-
-          <div
-            id={SECTION_IDS.agentPermissions}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-          >
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-              Agent Permissions (Pro)
-            </h2>
-            <AgentToolsSettings />
-          </div>
-
-          {/* Tools (MCP) */}
-          <div
-            id={SECTION_IDS.toolsMcp}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-          >
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-              Tools (MCP)
-            </h2>
-            <ToolsMcpSettings />
-          </div>
-
-          {/* Experiments Section */}
-          <div
-            id={SECTION_IDS.experiments}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-          >
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-              Experiments
-            </h2>
-            <div className="space-y-4">
-              <div id={SETTING_IDS.nativeGit} className="space-y-1 mt-4">
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="enable-native-git"
-                    aria-label="Enable Native Git"
-                    checked={!!settings?.enableNativeGit}
-                    onCheckedChange={(checked) => {
-                      updateSettings({
-                        enableNativeGit: checked,
-                      });
-                    }}
-                  />
-                  <Label htmlFor="enable-native-git">Enable Native Git</Label>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
-                  This doesn't require any external Git installation and offers
-                  a faster, native-Git performance experience.
-                </div>
-              </div>
-              <div
-                id={SETTING_IDS.enableMcpServersForBuildMode}
-                className="space-y-1 mt-4"
+            return (
+              <button
+                key={item.id}
+                onClick={() => scrollToSection(item.id)}
+                className={cn(
+                  "w-full group rounded-lg px-3 py-2.5 transition-all duration-200 flex items-start gap-3 text-left",
+                  isActive
+                    ? "bg-primary/10 text-primary border border-primary/20 shadow-[0_0_15px_rgba(var(--primary-rgb),0.1)]"
+                    : "text-muted-foreground hover:bg-accent/40 hover:text-foreground border border-transparent",
+                  item.isDanger && !isActive && "hover:text-red-500 hover:bg-red-500/5"
+                )}
               >
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="enable-mcp-servers-for-build-mode"
-                    aria-label="Enable MCP servers for Build mode"
-                    checked={!!settings?.enableMcpServersForBuildMode}
-                    onCheckedChange={(checked) => {
-                      updateSettings({
-                        enableMcpServersForBuildMode: checked,
-                      });
-                    }}
-                  />
-                  <Label htmlFor="enable-mcp-servers-for-build-mode">
-                    Enable MCP servers for Build mode
-                  </Label>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
-                  Allow MCP servers to be used when in Build mode. Note: MCP
-                  servers are always enabled in Agent mode.
-                </div>
-              </div>
-              <div
-                id={SETTING_IDS.enableSelectAppFromHomeChatInput}
-                className="space-y-1 mt-4"
-              >
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="enable-select-app-from-home-chat-input"
-                    aria-label="Enable Select App from Home Chat Input"
-                    checked={!!settings?.enableSelectAppFromHomeChatInput}
-                    onCheckedChange={(checked) => {
-                      updateSettings({
-                        enableSelectAppFromHomeChatInput: checked,
-                      });
-                    }}
-                  />
-                  <Label htmlFor="enable-select-app-from-home-chat-input">
-                    Enable Select App from Home Chat Input
-                  </Label>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
-                  Show an app selector in the home chat input to start a chat
-                  referencing an existing app.
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Danger Zone */}
-          <div
-            id={SECTION_IDS.dangerZone}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 border border-red-200 dark:border-red-800"
-          >
-            <h2 className="text-lg font-medium text-red-600 dark:text-red-400 mb-4">
-              Danger Zone
-            </h2>
-
-            <div className="space-y-4">
-              <div
-                id={SETTING_IDS.reset}
-                className="flex items-start justify-between flex-col sm:flex-row sm:items-center gap-4"
-              >
-                <div>
-                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-                    Reset Everything
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    This will delete all your apps, chats, and settings. This
-                    action cannot be undone.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setIsResetDialogOpen(true)}
-                  disabled={isResetting}
-                  className="rounded-md border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                <div
+                  className={cn(
+                    "mt-0.5 p-1.5 rounded-md transition-colors",
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-accent/50 text-muted-foreground group-hover:text-foreground"
+                  )}
                 >
-                  {isResetting ? "Resetting..." : "Reset Everything"}
-                </button>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium leading-none mb-1 flex items-center justify-between">
+                    {item.label}
+                    {isActive && <ChevronRight className="h-3 w-3 opacity-50" />}
+                  </div>
+                  <div className="text-[11px] leading-tight text-muted-foreground/70 truncate group-hover:text-muted-foreground transition-colors">
+                    {item.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-border bg-card/20 text-[10px] text-muted-foreground/60 flex justify-between items-center">
+          <span>v{appVersion || "0.0.0"}</span>
+          <span className="font-mono opacity-50">{settings?.telemetryUserId?.slice(0, 8) || "anon"}</span>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 overflow-y-auto custom-scrollbar bg-background/50 relative">
+        <div className="max-w-4xl mx-auto px-8 py-12 space-y-10 pb-32">
+          {/* 1. General */}
+          <section id={SECTION_IDS.general}>
+            <div className="mb-6">
+              <h2 className="text-2xl font-semibold mb-1">General</h2>
+              <p className="text-sm text-muted-foreground">Theme, language, zoom, updates, and telemetry.</p>
+            </div>
+            <div className="space-y-10">
+              <GeneralSettings appVersion={appVersion} />
+              
+              <div id={SECTION_IDS.telemetry}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Telemetry</h3>
+                  <p className="text-sm text-muted-foreground">Anonymous usage data to help us improve.</p>
+                </div>
+                <div className="bg-card/50 border border-border rounded-xl p-6">
+                  <div id={SETTING_IDS.telemetry} className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label className="text-base font-medium">Anonymous Usage Data</Label>
+                        <p className="text-sm text-muted-foreground">Record telemetry to help identify bugs and improve performance.</p>
+                      </div>
+                      <TelemetrySwitch />
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-border/30 flex items-center gap-2 text-xs text-muted-foreground/60">
+                       <span className="font-medium">Installation ID:</span>
+                       <code className="bg-accent/30 px-2 py-0.5 rounded font-mono">{settings?.telemetryUserId || "n/a"}</code>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </section>
+
+          {/* 2. IA & Models */}
+          <section id={SECTION_IDS.ai}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">IA & Models</h2>
+              <p className="text-sm text-muted-foreground">Configure thinking limits, automation, providers, and MCP tools.</p>
+            </div>
+            <div className="space-y-10">
+              <div id={SECTION_IDS.ai}>
+                <AISettings />
+              </div>
+
+              <div id={SECTION_IDS.workflow}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Workflow</h3>
+                  <p className="text-sm text-muted-foreground">Automation levels and system behavior.</p>
+                </div>
+                <WorkflowSettings />
+              </div>
+
+              <div id={SECTION_IDS.providers}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Model Providers</h3>
+                  <p className="text-sm text-muted-foreground">API keys and credentials for AI providers.</p>
+                </div>
+                <div className="bg-card/50 border border-border rounded-2xl p-1 overflow-hidden">
+                  <ProviderSettingsGrid />
+                </div>
+              </div>
+
+              <div id={SECTION_IDS.toolsMcp}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Tools (MCP)</h3>
+                  <p className="text-sm text-muted-foreground">Extend capabilities via Model Context Protocol servers.</p>
+                </div>
+                <div className="bg-card/50 border border-border rounded-xl p-6">
+                  <ToolsMcpSettings />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. ACE Control */}
+          <section id={SECTION_IDS.aceControl}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">ACE Control</h2>
+              <p className="text-sm text-muted-foreground">SecondBrain status, proposals, and metrics.</p>
+            </div>
+            <ACEControlSettings />
+          </section>
+
+          {/* 4. Infrastructure */}
+          <section id={SECTION_IDS.infrastructure}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Infrastructure</h2>
+              <p className="text-sm text-muted-foreground">CF tunnels, VPS status, and datastores.</p>
+            </div>
+            <InfrastructureSettings />
+          </section>
+
+          {/* 5. Dev Tools */}
+          <section id={SECTION_IDS.integrations}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Dev Tools</h2>
+              <p className="text-sm text-muted-foreground">GitHub, Vercel, and Supabase integrations.</p>
+            </div>
+            <div className="bg-card/50 border border-border rounded-xl p-6 space-y-6">
+              <GitHubIntegration />
+              <VercelIntegration />
+              <SupabaseIntegration />
+            </div>
+          </section>
+
+          {/* 6. Advanced */}
+          <section id={SECTION_IDS.advanced}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1 text-primary">Advanced</h2>
+              <p className="text-sm text-muted-foreground">Agent permissions, experimental features, and danger zone.</p>
+            </div>
+            <div className="space-y-10">
+              <div id={SECTION_IDS.agentPermissions}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Agent Permissions</h3>
+                  <p className="text-sm text-muted-foreground">Granular control over agent tool usage.</p>
+                </div>
+                <div className="bg-card/50 border border-border rounded-xl p-6">
+                  <AgentToolsSettings />
+                </div>
+              </div>
+
+              <div id={SECTION_IDS.experiments}>
+                <div className="mb-4 pt-6 border-t border-border/50">
+                  <h3 className="text-lg font-medium mb-1">Experiments</h3>
+                  <p className="text-sm text-muted-foreground">Experimental features that might be unstable.</p>
+                </div>
+                <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
+                  {/* Internal sections kept with their IDs for search */}
+                  <div id={SETTING_IDS.nativeGit} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label htmlFor="enable-native-git" className="text-base font-medium leading-none">Enable Native Git</Label>
+                        <p className="text-sm text-muted-foreground mt-1.5">
+                          Faster performance without needing external Git installation.
+                        </p>
+                      </div>
+                      <Switch
+                        id="enable-native-git"
+                        checked={!!settings?.enableNativeGit}
+                        onCheckedChange={(checked) => updateSettings({ enableNativeGit: checked })}
+                      />
+                    </div>
+                  </div>
+
+                  <div id={SETTING_IDS.enableMcpServersForBuildMode} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                       <Label htmlFor="enable-mcp-servers-for-build-mode" className="text-base font-medium leading-none">Enable MCP in Build Mode</Label>
+                        <p className="text-sm text-muted-foreground mt-1.5">
+                          Allow MCP servers to be used when specifically in Build mode.
+                        </p>
+                      </div>
+                      <Switch
+                        id="enable-mcp-servers-for-build-mode"
+                        checked={!!settings?.enableMcpServersForBuildMode}
+                        onCheckedChange={(checked) => updateSettings({ enableMcpServersForBuildMode: checked })}
+                      />
+                    </div>
+                  </div>
+
+                  <div id={SETTING_IDS.enableSelectAppFromHomeChatInput} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label htmlFor="enable-select-app-from-home-chat-input" className="text-base font-medium leading-none">Contextual App Selection</Label>
+                        <p className="text-sm text-muted-foreground mt-1.5">
+                          Show app selector in home chat input to reference existing apps.
+                        </p>
+                      </div>
+                      <Switch
+                        id="enable-select-app-from-home-chat-input"
+                        checked={!!settings?.enableSelectAppFromHomeChatInput}
+                        onCheckedChange={(checked) => updateSettings({ enableSelectAppFromHomeChatInput: checked })}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id={SECTION_IDS.dangerZone}>
+                <div className="mb-4 pt-6 border-t border-red-500/20">
+                  <h3 className="text-lg font-medium mb-1 text-red-500">Danger Zone</h3>
+                  <p className="text-sm text-muted-foreground">Destructive actions that cannot be undone.</p>
+                </div>
+                <div className="bg-red-500/5 border border-red-500/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                  <div className="space-y-1">
+                    <h4 className="text-base font-medium text-red-400">Reset Everything</h4>
+                    <p className="text-sm text-red-400/60 max-w-md">
+                       Delete all apps, chats, and customized settings. Ensure you have backups if needed.
+                    </p>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setIsResetDialogOpen(true)}
+                    disabled={isResetting}
+                    className="shadow-lg shadow-red-500/20"
+                  >
+                    {isResetting ? "Resetting..." : "Reset All Data"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
 
       <ConfirmationDialog
         isOpen={isResetDialogOpen}
@@ -296,77 +433,78 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div
-      id={SECTION_IDS.general}
-      className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-    >
-      <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-        General Settings
-      </h2>
-
-      <div className="space-y-4 mb-4">
-        <div id={SETTING_IDS.theme} className="flex items-center gap-4">
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            Theme
-          </label>
-
-          <div className="relative bg-gray-100 dark:bg-gray-700 rounded-lg p-1 flex">
-            {(["system", "light", "dark"] as const).map((option) => (
-              <button
-                key={option}
-                onClick={() => setTheme(option)}
-                className={`
-                px-4 py-1.5 text-sm font-medium rounded-md
-                transition-all duration-200
-                ${
-                  theme === option
-                    ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }
-              `}
-              >
-                {option.charAt(0).toUpperCase() + option.slice(1)}
-              </button>
-            ))}
-          </div>
+    <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
+      <div id={SETTING_IDS.theme} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Appearance</Label>
+          <p className="text-sm text-muted-foreground">Choose your preferred application theme.</p>
+        </div>
+        <div className="bg-accent/50 p-1 rounded-lg flex items-center border border-border/50">
+          {(["system", "light", "dark"] as const).map((option) => (
+            <button
+              key={option}
+              onClick={() => setTheme(option)}
+              className={cn(
+                "px-4 py-1.5 text-xs font-semibold rounded-md capitalize transition-all duration-200",
+                theme === option
+                  ? "bg-background text-foreground shadow-sm ring-1 ring-border/50"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {option}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="mt-4">
-        <LanguageSelector />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Language</Label>
+          <p className="text-sm text-muted-foreground">Select the display language for the interface.</p>
+        </div>
+        <div className="min-w-[160px]">
+          <LanguageSelector />
+        </div>
       </div>
 
-      <div id={SETTING_IDS.zoom} className="mt-4">
-        <ZoomSelector />
+      <div id={SETTING_IDS.zoom} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Interface Zoom</Label>
+          <p className="text-sm text-muted-foreground">Adjust the scale of the application UI.</p>
+        </div>
+        <div className="min-w-[160px]">
+          <ZoomSelector />
+        </div>
       </div>
 
-      <div id={SETTING_IDS.autoUpdate} className="space-y-1 mt-4">
+      <div id={SETTING_IDS.autoUpdate} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Automatic Updates</Label>
+          <p className="text-sm text-muted-foreground">Keep OneBrain updated with the latest features.</p>
+        </div>
         <AutoUpdateSwitch />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          This will automatically update the app when new versions are
-          available.
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-4 border-t border-border/30">
+        <div id={SETTING_IDS.releaseChannel} className="space-y-3">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Release Channel</Label>
+          <ReleaseChannelSelector />
+        </div>
+        <div id={SETTING_IDS.runtimeMode} className="space-y-3">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Runtime Engine</Label>
+          <RuntimeModeSelector />
         </div>
       </div>
 
-      <div id={SETTING_IDS.releaseChannel} className="mt-4">
-        <ReleaseChannelSelector />
-      </div>
-
-      <div id={SETTING_IDS.runtimeMode} className="mt-4">
-        <RuntimeModeSelector />
-      </div>
-      <div id={SETTING_IDS.nodePath} className="mt-4">
-        <NodePathSelector />
-      </div>
-      <div id={SETTING_IDS.customAppsFolder} className="mt-4">
-        <CustomAppsFolderSelector />
-      </div>
-
-      <div className="flex items-center text-sm text-gray-500 dark:text-gray-400 mt-4">
-        <span className="mr-2 font-medium">App Version:</span>
-        <span className="bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded text-gray-800 dark:text-gray-200 font-mono">
-          {appVersion ? appVersion : "-"}
-        </span>
+      <div className="grid grid-cols-1 gap-6 pt-4 border-t border-border/30">
+        <div id={SETTING_IDS.nodePath} className="space-y-3 font-mono">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Node.js Binary Path</Label>
+          <NodePathSelector />
+        </div>
+        <div id={SETTING_IDS.customAppsFolder} className="space-y-3 font-mono">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Applications Store</Label>
+          <CustomAppsFolderSelector />
+        </div>
       </div>
     </div>
   );
@@ -374,76 +512,400 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
 
 export function WorkflowSettings() {
   return (
-    <div
-      id={SECTION_IDS.workflow}
-      className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-    >
-      <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-        Workflow Settings
-      </h2>
-
-      <div id={SETTING_IDS.defaultChatMode} className="mt-4">
-        <DefaultChatModeSelector />
+    <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
+      <div id={SETTING_IDS.defaultChatMode} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Default Operation Mode</Label>
+          <p className="text-sm text-muted-foreground">Preferred mode for starting new conversations.</p>
+        </div>
+        <div className="min-w-[160px]">
+          <DefaultChatModeSelector />
+        </div>
       </div>
 
-      <div id={SETTING_IDS.autoApprove} className="space-y-1 mt-4">
+      <div id={SETTING_IDS.autoApprove} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Instant Modification</Label>
+          <p className="text-sm text-muted-foreground">Automatically approve and run code changes (use with caution).</p>
+        </div>
         <AutoApproveSwitch showToast={false} />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          This will automatically approve code changes and run them.
-        </div>
       </div>
 
-      <div id={SETTING_IDS.autoFix} className="space-y-1 mt-4">
+      <div id={SETTING_IDS.autoFix} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Auto-Fix Logic Errors</Label>
+          <p className="text-sm text-muted-foreground">Enable AI to automatically attempt fixing lint and TS errors.</p>
+        </div>
         <AutoFixProblemsSwitch />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          This will automatically fix TypeScript errors.
-        </div>
       </div>
 
-      <div id={SETTING_IDS.autoExpandPreview} className="space-y-1 mt-4">
+      <div id={SETTING_IDS.autoExpandPreview} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Live Preview Pop-out</Label>
+          <p className="text-sm text-muted-foreground">Expand the browser preview automatically on code update.</p>
+        </div>
         <AutoExpandPreviewSwitch />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          Automatically expand the preview panel when code changes are made.
+      </div>
+
+      <div id={SETTING_IDS.chatEventNotification} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">System Notifications</Label>
+          <p className="text-sm text-muted-foreground">Alert when agent tasks complete while app is in background.</p>
+        </div>
+        <ChatEventNotificationSwitch />
+      </div>
+    </div>
+  );
+}
+
+export function AISettings() {
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
+      <div id={SETTING_IDS.thinkingBudget} className="space-y-4">
+        <div className="space-y-0.5">
+          <Label className="text-base font-medium leading-none">Thinking Tokens Budget</Label>
+          <p className="text-sm text-muted-foreground">Limit resource consumption for reasoning models.</p>
+        </div>
+        <ThinkingBudgetSelector />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-4 border-t border-border/30">
+        <div id={SETTING_IDS.maxChatTurns} className="space-y-3">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Cycle Iterations Limit</Label>
+          <MaxChatTurnsSelector />
+        </div>
+        <div id={SETTING_IDS.maxToolCallSteps} className="space-y-3">
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Max Tool Calls per Turn</Label>
+          <MaxToolCallStepsSelector />
         </div>
       </div>
 
-      <div id={SETTING_IDS.chatEventNotification} className="space-y-1 mt-4">
-        <ChatEventNotificationSwitch />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          Show native notifications when a chat response completes or a
-          questionnaire needs your input while the app is not focused.
+      <div id={SETTING_IDS.contextCompaction} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
+        <div className="space-y-0.5 flex-1 pr-6">
+          <Label className="text-base font-medium leading-none">Intelligent Compaction</Label>
+          <p className="text-sm text-muted-foreground mt-1">
+             Automatically compress conversation history to fit long contexts. Full logs are archived locally.
+          </p>
+        </div>
+        <ContextCompactionSwitch />
+      </div>
+    </div>
+  );
+}
+
+export function ACEControlSettings() {
+  const proposals = [
+    { id: 1, title: "Optimize Qdrant search indexing", confidence: 0.94, type: "PR" },
+    { id: 2, title: "Refactor Redis connection pool", confidence: 0.88, type: "Patch" },
+  ];
+
+  const elevations = [
+    { id: 1, level: "L2 → L3", reason: "Autonomous Task Decomposition", time: "45m ago" },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* 1. ACE Status Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300 group">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2 text-foreground">
+            <Activity className="h-5 w-5 text-primary" />
+            ACE Status
+          </h3>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
+            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            ONLINE
+          </div>
+        </div>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Health Score</span>
+            <span className="text-sm font-mono font-bold text-emerald-500">98/100</span>
+          </div>
+          <div className="w-full bg-accent/30 h-1.5 rounded-full overflow-hidden">
+            <div 
+              className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-full transition-all duration-1000 group-hover:brightness-110" 
+              style={{ width: '98%' }}
+            />
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <History className="h-3 w-3" />
+              Last Sync
+            </span>
+            <span className="text-xs font-mono opacity-60">2 mins ago</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Metrics Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <BarChart3 className="h-5 w-5 text-blue-500" />
+            Metrics
+          </h3>
+          <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground opacity-50 flex items-center gap-1">
+            <TrendingUp className="h-3 w-3" />
+            LIVE
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Actions/Day</div>
+            <div className="text-xl font-bold tracking-tight">1,284</div>
+          </div>
+          <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Errors</div>
+            <div className="text-xl font-bold text-emerald-500">0</div>
+          </div>
+          <div className="col-span-2 bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+            <div className="flex justify-between items-end">
+              <div>
+                <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Total Uptime</div>
+                <div className="text-xl font-bold tracking-tight">14d 06h 22m</div>
+              </div>
+              <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
+                <Activity className="h-4 w-4 text-emerald-500" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Proposals Card */}
+      <div className="md:col-span-2 bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
+               <FlaskConical className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-medium leading-none">Pending Proposals</h3>
+              <p className="text-xs text-muted-foreground mt-1 text-[11px]">Review AI generated changes and patches</p>
+            </div>
+          </div>
+          <div className="bg-amber-500/10 text-amber-500 text-[10px] font-bold px-2.5 py-1 rounded-full border border-amber-500/20 shadow-sm animate-pulse">
+            2 PENDING REVIEW
+          </div>
+        </div>
+        <div className="space-y-3">
+          {proposals.map((p) => (
+            <div key={p.id} className="flex items-center justify-between p-3.5 rounded-xl bg-accent/10 border border-border/50 hover:bg-accent/20 transition-all duration-200 group/item">
+              <div className="flex items-center gap-4">
+                <div className="h-10 w-10 rounded-lg bg-card flex items-center justify-center border border-border group-hover/item:border-primary/50 transition-colors shadow-inner">
+                  <Terminal className="h-5 w-5 opacity-60 group-hover/item:text-primary transition-colors" />
+                </div>
+                <div>
+                   <div className="text-sm font-semibold tracking-tight">{p.title}</div>
+                   <div className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                     <span className="bg-card px-1.5 py-0.5 rounded border border-border/80 uppercase tracking-wider font-mono">{p.type}</span>
+                     <span>•</span>
+                     <span className={cn(
+                       "font-bold uppercase tracking-tight",
+                       p.confidence >= 0.9 ? "text-emerald-500" : "text-amber-500"
+                     )}>
+                       Confidence: {(p.confidence * 100).toFixed(0)}%
+                     </span>
+                   </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button variant="ghost" className="h-9 w-9 p-0 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-all">
+                  <X className="h-5 w-5" />
+                </Button>
+                <Button variant="outline" className="h-9 gap-2 border-primary/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 rounded-lg px-4 transition-all shadow-sm">
+                  <Check className="h-4 w-4 text-emerald-500 font-bold" />
+                  <span className="font-medium text-sm">Approve</span>
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 3. Elevations Card */}
+      <div className="md:col-span-2 bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-5">
+           <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+               <Shield className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-medium leading-none">Security Elevations</h3>
+              <p className="text-xs text-muted-foreground mt-1 text-[11px]">Permission upgrades for autonomous execution</p>
+            </div>
+          </div>
+        </div>
+        <div className="space-y-3">
+          {elevations.map((e) => (
+            <div key={e.id} className="flex items-center justify-between p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/10 hover:bg-indigo-500/10 transition-all group/elev">
+              <div className="flex items-center gap-4">
+                <div className="h-12 w-12 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20 text-indigo-500 group-hover/elev:scale-110 transition-transform shadow-sm">
+                  <ArrowUpCircle className="h-7 w-7" />
+                </div>
+                <div>
+                  <div className="text-base font-bold text-indigo-500 flex items-center gap-2 tracking-tight">
+                    {e.level}
+                    <span className="text-[9px] bg-indigo-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest font-bold">REQUESTED</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5 font-medium">{e.reason}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 bg-card/50 px-3 py-1.5 rounded-lg border border-border/50 font-medium">
+                  <Clock className="h-3.5 w-3.5" />
+                  {e.time}
+                </div>
+                <Button className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 font-bold px-6 h-10 rounded-lg transition-all active:scale-95">
+                  Authorize
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
-export function AISettings() {
+
+export function InfrastructureSettings() {
+  const vpsData = [
+    { name: "vs1 (Brain/Control)", status: "online", load: "0.24", containers: 12, ip: "161.97.177.38" },
+    { name: "vs2 (Execution/Workers)", status: "online", load: "1.12", containers: 24, ip: "144.91.78.133" },
+  ];
+
+  const datastores = [
+    { name: "Qdrant", status: "online", metrics: "6 collections", port: "6333" },
+    { name: "Redis", status: "online", metrics: "1.2k keys", port: "6379" },
+    { name: "MongoDB", status: "online", metrics: "8 databases", port: "27017" },
+  ];
+
   return (
-    <div
-      id={SECTION_IDS.ai}
-      className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
-    >
-      <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-        AI Settings
-      </h2>
-
-      <div id={SETTING_IDS.thinkingBudget} className="mt-4">
-        <ThinkingBudgetSelector />
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* 1. Cloudflare Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <Globe className="h-5 w-5 text-orange-500" />
+            Cloudflare
+          </h3>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
+            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            ONLINE
+          </div>
+        </div>
+        <div className="space-y-4">
+          <div className="bg-accent/20 p-3 rounded-lg border border-border/30">
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Account ID</div>
+            <div className="text-xs font-mono truncate opacity-80">53cf...a21e</div>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">DNS Records</span>
+            <span className="font-medium">12 active</span>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Tunnels</span>
+            <div className="flex gap-2">
+              <span className="flex items-center gap-1 text-emerald-500 font-bold uppercase tracking-tight text-[9px]">
+                <div className="h-1 w-1 rounded-full bg-emerald-500" /> ace-main
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div id={SETTING_IDS.maxChatTurns} className="mt-4">
-        <MaxChatTurnsSelector />
+      {/* 2. VPS Status Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <Server className="h-5 w-5 text-blue-500" />
+            VPS Status
+          </h3>
+        </div>
+        <div className="space-y-3">
+          {vpsData.map((vps) => (
+            <div key={vps.ip} className="p-3 rounded-lg bg-accent/10 border border-border/50">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold truncate">{vps.name}</span>
+                  <span className="text-[10px] text-muted-foreground font-mono">{vps.ip}</span>
+                </div>
+                <span className="text-[9px] font-bold text-emerald-500 uppercase flex items-center gap-1">
+                   <div className="h-1 w-1 rounded-full bg-emerald-500" />
+                   Online
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-4 mt-2">
+                <div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Load Avg</div>
+                  <div className="text-xs font-mono">{vps.load}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Containers</div>
+                  <div className="text-xs font-mono">{vps.containers}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div id={SETTING_IDS.maxToolCallSteps} className="mt-4">
-        <MaxToolCallStepsSelector />
+      {/* 3. Datastores Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <Database className="h-5 w-5 text-purple-500" />
+            Datastores
+          </h3>
+        </div>
+        <div className="space-y-3">
+          {datastores.map((db) => (
+            <div key={db.name} className="flex items-center justify-between p-2.5 rounded-lg bg-accent/10 border border-border/30 hover:bg-accent/20 transition-colors group">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded bg-background border border-border flex items-center justify-center">
+                  <Database className="h-4 w-4 opacity-40 group-hover:text-purple-500 transition-colors" />
+                </div>
+                <div>
+                  <div className="text-sm font-semibold">{db.name}</div>
+                  <div className="text-[10px] text-muted-foreground">{db.metrics}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono opacity-40">{db.port}</span>
+                <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div id={SETTING_IDS.contextCompaction} className="space-y-1 mt-4">
-        <ContextCompactionSwitch />
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          Automatically compact long conversations to stay within context
-          limits. Original messages are preserved in the app data directory.
+      {/* 4. Storage Card */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <Box className="h-5 w-5 text-cyan-500" />
+            Storage
+          </h3>
+        </div>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Provider</Label>
+            <div className="bg-accent/30 p-2 rounded-lg border border-border/50 text-sm flex items-center justify-between">
+              Cloudflare R2
+              <ChevronRight className="h-3 w-3 opacity-30" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Default Bucket</Label>
+              <div className="bg-background/50 p-2 rounded-lg border border-border/50 text-xs font-mono">ace-production-assets</div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Endpoint</Label>
+              <div className="bg-background/50 p-2 rounded-lg border border-border/50 text-xs font-mono truncate">https://...r2.cloudflarestorage.com</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

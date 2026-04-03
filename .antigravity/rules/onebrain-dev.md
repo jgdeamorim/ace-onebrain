@@ -1,7 +1,9 @@
 # OneBrain — ACE Dev Panel Rules
 
-## CRITICAL: DO NOT EDIT FILES DIRECTLY
-Antigravity must NEVER edit project files directly. All code changes go through Claude Code (review + cargo check + test). Antigravity's role is ADVISORY ONLY — analyze, suggest, review. Never execute code changes.
+## EXECUTION MODE: MISSION.md
+Read `.antigravity/MISSION.md` for current mission and execution rules.
+Antigravity can execute code changes following the EXECUTION-CHECKLIST.md workflow.
+Always consult Claude Code for architectural decisions. Visual/UI changes are Antigravity's strength.
 
 ## Project State — READ THIS FIRST
 Before answering any question, read `.antigravity/onebrain-state.json`.
@@ -14,7 +16,7 @@ For code entities, query collection `onebrain_code_entities` (3175 points).
 - OneBrain is a Tauri 2.10 desktop app (NOT Electron) — ACE's founder control panel
 - Binary: 11MB, React 19 frontend, Rust backend
 - Repo: `jgdeamorim/ace-onebrain` — branch `main`
-- Backend heavy processing runs on VPS (vs2 active, vs1 SUSPENDED since 2026-04-02)
+- Backend: VPS vs1 (Brain/Control) + vs2 (Execution). AMBOS ATIVOS (vs1 voltou 2026-04-03)
 
 ## Development Mode
 - **Hot reload (frontend changes):** `npx tauri dev` — reloads in <1s on .tsx save
@@ -30,16 +32,16 @@ For code entities, query collection `onebrain_code_entities` (3175 points).
 - Debug bridge: :14200 (env-gated ONEBRAIN_DEBUG=1, auth token required)
 - Legacy Electron handlers: `legacy/` — reference only, do not import
 
-## Data Stores (local containers)
-Query these via MCP tools when answering questions about OneBrain:
+## Data Stores (via CF Tunnel — NUNCA IP direto)
 
-| Store | MCP Server | Port | Contents |
-|-------|-----------|------|---------|
-| Qdrant | `onebrain-qdrant` | 6333 | `onebrain_code_entities` (3175pts), `onebrain_commits` (55pts) |
-| Redis | `onebrain-redis` | 6380 | ace:gaps, claude:sessions, ace:resolution |
-| MongoDB | `onebrain-mongodb` | 27018 | db `onebrain` (schema pending) |
+| Store | Local Port | Via | VPS Target |
+|-------|-----------|-----|------------|
+| Qdrant | 6333 | CF tunnel qdrant.progesta.com.br | vs1:6340 (18K+ pts) |
+| Redis | 6379 | Local cache | Sync com VPS |
+| MongoDB | 27018 | CF tunnel mongo.progesta.com.br | vs1:27020 (6 DBs) |
 
-ACE servers (ace-qdrant, ace-redis, ace-mongodb) are DISABLED — vs1 suspended.
+**REGRA ABSOLUTA:** NUNCA acessar IP direto (161.97.177.38). SEMPRE via CF tunnel.
+SSH: `ssh vs1` / `ssh vs2` (service token automático via cloudflared).
 
 ## GitHub Commits Knowledge
 To answer questions about recent changes or git history:

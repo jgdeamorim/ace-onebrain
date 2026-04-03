@@ -9,6 +9,9 @@ export const SECTION_IDS = {
   toolsMcp: "tools-mcp",
   experiments: "experiments",
   dangerZone: "danger-zone",
+  aceControl: "ace-control",
+  infrastructure: "infrastructure",
+  advanced: "advanced-settings",
 } as const;
 
 export const SETTING_IDS = {

@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T10:38:20Z",
+  "updated_at": "2026-04-03T18:51:50Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,14 @@
   ],
   "recent_commits": [
     {
+      "hash": "b923ced",
+      "msg": "refactor: fase 2 cleanup — Neon removed, isDyadPro inlined, docker local deleted, MCP→VPS"
+    },
+    {
+      "hash": "de3b919",
+      "msg": "fix(router): createRoute() + glassmorphism + userSettings schema"
+    },
+    {
       "hash": "b265e70",
       "msg": "feat(standalone): decouple OneBrain from vs1 backend — M47 reviewed"
     },
@@ -150,14 +158,6 @@
     {
       "hash": "316e761",
       "msg": "fix(boot): zero console errors + restore ace_client auth/sanitization"
-    },
-    {
-      "hash": "5d37707",
-      "msg": "feat(dashboard): add ACE dashboard page with real data"
-    },
-    {
-      "hash": "7abd8cb",
-      "msg": "fix(rules): block Antigravity from editing files directly"
     }
   ],
   "files_key": {
