@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T03:45:00Z",
+  "updated_at": "2026-04-03T04:09:09Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -94,16 +94,50 @@
     }
   ],
   "recent_commits": [
-    { "hash": "b2cff2f", "msg": "fix(titlebar): VSCodium-style controls + ACL + CSP + stub shape fixes" },
-    { "hash": "523e4ac", "msg": "feat(sidebar): add ACE dashboard link with Brain icon" },
-    { "hash": "cbcc3ed", "msg": "chore: update antigravity state after session" },
-    { "hash": "d70e1d9", "msg": "fix(stubs): M47 adversarial review — safer stub types" },
-    { "hash": "3df9c40", "msg": "feat(antigravity): project state sync + auto-update script" },
-    { "hash": "316e761", "msg": "fix(boot): zero console errors + restore ace_client auth/sanitization" },
-    { "hash": "5d37707", "msg": "feat(dashboard): add ACE dashboard page with real data" },
-    { "hash": "7abd8cb", "msg": "fix(rules): block Antigravity from editing files directly" },
-    { "hash": "469a6a2", "msg": "feat(antigravity): add MCP servers, rules, and workflows" },
-    { "hash": "64a8988", "msg": "fix(security): M47 adversarial fixes for Layer 3 Rust commands" }
+    {
+      "hash": "7885fab",
+      "msg": "feat(antigravity): full profile config — local MCP stores + rules + state sync"
+    },
+    {
+      "hash": "b2cff2f",
+      "msg": "fix(titlebar): VSCodium-style controls + ACL + CSP + stub shape fixes"
+    },
+    {
+      "hash": "523e4ac",
+      "msg": "feat(sidebar): add ACE dashboard link with Brain icon"
+    },
+    {
+      "hash": "cbcc3ed",
+      "msg": "chore: update antigravity state after session"
+    },
+    {
+      "hash": "d70e1d9",
+      "msg": "fix(stubs): M47 adversarial review — safer stub types"
+    },
+    {
+      "hash": "3df9c40",
+      "msg": "feat(antigravity): project state sync + auto-update script"
+    },
+    {
+      "hash": "316e761",
+      "msg": "fix(boot): zero console errors + restore ace_client auth/sanitization"
+    },
+    {
+      "hash": "5d37707",
+      "msg": "feat(dashboard): add ACE dashboard page with real data"
+    },
+    {
+      "hash": "7abd8cb",
+      "msg": "fix(rules): block Antigravity from editing files directly"
+    },
+    {
+      "hash": "469a6a2",
+      "msg": "feat(antigravity): add MCP servers, rules, and workflows"
+    },
+    {
+      "hash": "64a8988",
+      "msg": "fix(security): M47 adversarial fixes for Layer 3 Rust commands"
+    }
   ],
   "files_key": {
     "src-tauri/src/commands.rs": "15 Tauri commands (file ops, git, system)",
@@ -121,9 +155,28 @@
     "legacy/": "Old Electron handlers (reference only, do not import)"
   },
   "data_stores": {
-    "onebrain-qdrant": { "port": 6333, "collections": ["onebrain_code_entities", "onebrain_commits", "onebrain_commit_edges"] },
-    "onebrain-redis": { "port": 6380, "keys": ["ace:gaps:stats", "ace:gaps:snapshot", "claude:sessions", "ace:resolution:*"] },
-    "onebrain-mongodb": { "port": 27018, "db": "onebrain", "note": "schema migration pending" }
+    "onebrain-qdrant": {
+      "port": 6333,
+      "collections": [
+        "onebrain_code_entities",
+        "onebrain_commits",
+        "onebrain_commit_edges"
+      ]
+    },
+    "onebrain-redis": {
+      "port": 6380,
+      "keys": [
+        "ace:gaps:stats",
+        "ace:gaps:snapshot",
+        "claude:sessions",
+        "ace:resolution:*"
+      ]
+    },
+    "onebrain-mongodb": {
+      "port": 27018,
+      "db": "onebrain",
+      "note": "schema migration pending"
+    }
   },
   "next_actions": [
     "Test ACE dashboard with real data (vs1 suspended, use vs2 via CF Tunnel)",
