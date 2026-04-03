@@ -195,6 +195,8 @@ export const agentEvents = {
     payload: z.object({
       state: z.enum([
         "IDLE",
+        "OBSERVATION",
+        "ORIENTATION",
         "PLANNING",
         "PLANNER_RESPONSE",
         "EXECUTION",

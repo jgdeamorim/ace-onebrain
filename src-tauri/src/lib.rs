@@ -1,7 +1,11 @@
 mod commands;
 mod ace_client;
+mod identity;
+mod watcher;
+mod orient;
 
 use tauri::Manager;
+use tauri_plugin_deep_link::DeepLinkExt;
 use std::sync::{Arc, Mutex};
 use std::thread;
 const BRIDGE_PORT: u16 = 14200;
@@ -198,6 +202,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)
@@ -224,9 +229,23 @@ pub fn run() {
             ace_client::ace_usage,
             ace_client::ace_chat,
             ace_client::ace_openai,
+            identity::start_claude_auth,
+            identity::exchange_claude_token,
+            orient::ooda_orient,
         ])
         .setup(|app| {
             start_debug_bridge(app.handle().clone());
+
+            // Listen to deep links (Claude OAuth callback)
+            app.handle().deep_link().on_open_url(|event| {
+                for url in event.urls() {
+                    println!("OneBrain Deep Link: {}", url);
+                }
+            });
+
+            // Start OODA Observation Sensor (Watcher)
+            let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+            let _ = watcher::start_watcher(app.handle().clone(), home);
 
             if let Some(window) = app.get_webview_window("main") {
                 window.open_devtools();

@@ -5,7 +5,7 @@ const M2M_SYSTEM: &str = "You are an API. Respond with concise, structured data 
 
 fn gateway_url() -> String {
     std::env::var("ACE_GATEWAY_URL")
-        .unwrap_or_else(|_| "http://161.97.177.38:4000".to_string())
+        .unwrap_or_else(|_| "https://ace.progesta.com.br".to_string())
 }
 
 fn gateway_token() -> String {

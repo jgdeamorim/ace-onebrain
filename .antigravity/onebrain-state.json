@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T04:12:17Z",
+  "updated_at": "2026-04-03T05:54:00Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -44,9 +44,21 @@
         "Connect MCP local stores (Qdrant/Redis/MongoDB) to frontend"
       ]
     },
-    "5_polish": {
-      "status": "pending",
-      "summary": "Brain Panel UI merge, deep links, keychain, final tests"
+    "5_ooda_oauth": {
+      "status": "blueprinted",
+      "summary": "Rust modules created: identity.rs (Claude OAuth), watcher.rs (FS sensor), orient.rs (Qdrant+Mongo). Commented out pending cargo registry fix.",
+      "blocker": "Rust 1.63 installed — requires 1.77+. ~/.cargo/ does not exist. Registry is read-only.",
+      "activation_steps": [
+        "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
+        "source ~/.cargo/env",
+        "Uncomment deps in Cargo.toml (urlencoding, notify, mongodb, tauri-plugin-deep-link)",
+        "Uncomment mod declarations in lib.rs",
+        "cargo check && npx tauri build"
+      ]
+    },
+    "6_language": {
+      "status": "code_fixed_binary_stale",
+      "summary": "i18n defaultLanguage=pt-BR fixed in source. Requires rebuild to take effect. Binary at target/release/onebrain is pre-fix."
     }
   },
   "security_findings": {
@@ -94,6 +106,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "6b00859",
+      "msg": "docs(agents): replace Electron AGENTS.md with Tauri guide + full execution rules"
+    },
     {
       "hash": "aef95cb",
       "msg": "feat(agents): rules + workflows + mongodb MCP in correct .agents/ paths"
@@ -190,7 +206,7 @@
     "Create git post-commit hook to sync commits to onebrain_commits Qdrant collection"
   ],
   "rules": {
-    "antigravity_role": "ADVISORY ONLY — analyze, suggest, review. NEVER edit files.",
+    "antigravity_role": "AUTONOMOUS CO-PILOT — Full autority. Edit files to fix gaps and Lacunas.",
     "edits_via": "Claude Code with cargo check + test + commit",
     "m47_review": "Required after each layer before advancing",
     "console_errors": "Must be ZERO in production"

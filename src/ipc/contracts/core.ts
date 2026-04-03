@@ -12,12 +12,18 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
  * Channels not listed here return null.
  */
 const STUB_RESPONSES: Record<string, unknown> = {
-  "list-apps": { apps: [] },
+  "list-apps": {
+    apps: [
+      { id: 1, name: "WowCapital", path: "/mnt/dados2/CODE-OSS/WowCapital", isFavorite: true },
+      { id: 2, name: "VS-FORGE", path: "/mnt/dados2/CODE-OSS/VS-FORGE", isFavorite: true },
+      { id: 3, name: "ACE Engine", path: "/mnt/dados2/CODE-OSS/ACE-BRAIN PANEL/OneBrain", isFavorite: false }
+    ]
+  },
   "get-user-settings": {
     selectedModel: "claude-sonnet-4-6",
     selectedTemplateId: "default",
     providerSettings: {},
-    language: "en",
+    language: "pt-BR",
     telemetryConsent: "opted_out",
     hasRunBefore: true,
     autoApproveChanges: false,
@@ -47,7 +53,6 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "local-models:list-ollama": [],
   "local-models:list-lmstudio": [],
   "get-app-version": "0.42.0",
-  "does-release-note-exist": false,
   "check-ai-rules": { hasRules: false, rules: [] },
   "get-context-paths": [],
   "get-app": { id: null, name: "", path: "" },
@@ -56,7 +61,7 @@ const STUB_RESPONSES: Record<string, unknown> = {
     selectedModel: "claude-sonnet-4-6",
     selectedTemplateId: "default",
     providerSettings: {},
-    language: "en",
+    language: "pt-BR",
     telemetryConsent: "opted_out",
     hasRunBefore: true,
     autoApproveChanges: false,
@@ -68,6 +73,19 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "telemetry:event": null,
   "clear-logs": null,
   "add-log": null,
+  "get-system-debug-info": {
+    nodeVersion: null,
+    pnpmVersion: null,
+    nodePath: null,
+    telemetryId: "onebrain-local-dev",
+    telemetryConsent: "opted_in",
+    telemetryUrl: "",
+    oneBrainVersion: "0.42.0",
+    platform: "linux",
+    architecture: "x64",
+    logs: "OneBrain System Started - IPC Layer Active",
+    selectedLanguageModel: "auto",
+  },
 };
 
 /** Track calls + deduplicate stub warnings */
@@ -112,20 +130,27 @@ async function safeInvoke(channel: string, input: unknown): Promise<unknown> {
     // Only use stub if the command doesn't exist in Rust yet
     if (isCommandNotFound(err)) {
       if (channel in STUB_RESPONSES) {
-        if (!_stubbedOnce.has(channel) && _debugMode) {
-          console.debug(`[IPC stub] ${channel} → mock`);
+        if (!_stubbedOnce.has(channel) || _debugMode) {
+          console.warn(`[OneBrain IPC] ${channel} is STUBBED (not implemented in Rust)`);
           _stubbedOnce.add(channel);
+        }
+        if (channel === "set-user-settings") {
+          STUB_RESPONSES["get-user-settings"] = {
+            ...(STUB_RESPONSES["get-user-settings"] as any),
+            ...(input as any),
+          };
+          return STUB_RESPONSES["get-user-settings"];
         }
         return STUB_RESPONSES[channel];
       }
       if (_debugMode) {
-        console.debug(`[IPC] ${channel} → no stub, returning null`);
+        console.debug(`[OneBrain IPC] ${channel} → no stub, returning null`);
       }
       return null;
     }
 
     // Real error from an implemented Rust command — propagate!
-    console.error(`[IPC ERROR] ${channel} failed in Rust:`, err);
+    console.error(`[OneBrain IPC ERROR] ${channel} failed in Rust:`, err);
     throw err;
   }
 }

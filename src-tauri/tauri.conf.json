@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri: ipc:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https: tauri:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' tauri: ipc: http://127.0.0.1:* http://localhost:* https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://us-assets.i.posthog.com https://us.i.posthog.com; media-src 'self' blob:"
+      "csp": "default-src 'self' tauri: ipc:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https: tauri:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' tauri: ipc: http://127.0.0.1:* http://localhost:* http://127.0.0.1:14200 http://localhost:14200 https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://us-assets.i.posthog.com https://us.i.posthog.com; media-src 'self' blob:"
     }
   },
   "bundle": {
@@ -34,5 +34,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "deep-link": {
+      "schemes": ["onebrain"]
+    }
   }
 }
