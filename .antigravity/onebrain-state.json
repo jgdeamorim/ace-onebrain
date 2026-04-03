@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T10:38:07Z",
+  "updated_at": "2026-04-03T10:38:20Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "b265e70",
+      "msg": "feat(standalone): decouple OneBrain from vs1 backend — M47 reviewed"
+    },
+    {
       "hash": "fd740d4",
       "msg": "fix(vite): resolve missing imports + browser stubs for Tauri WebView"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "7abd8cb",
       "msg": "fix(rules): block Antigravity from editing files directly"
-    },
-    {
-      "hash": "469a6a2",
-      "msg": "feat(antigravity): add MCP servers, rules, and workflows"
     }
   ],
   "files_key": {

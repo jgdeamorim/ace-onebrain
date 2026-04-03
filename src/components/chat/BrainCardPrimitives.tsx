@@ -117,7 +117,7 @@ export function BrainCard({
   const variantClasses =
     variant === "ghost"
       ? "hover:bg-(--background-lightest) rounded-lg"
-      : `bg-(--background-lightest) hover:bg-(--background-lighter) rounded-xl border border-border/60 ${leftBorder}`;
+      : `bg-(--background-lightest)/60 glass-panel hover:bg-(--background-lighter)/80 rounded-xl border border-white/20 dark:border-white/10 ${leftBorder}`;
 
   return (
     <div

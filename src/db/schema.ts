@@ -280,3 +280,18 @@ export const customThemes = sqliteTable("custom_themes", {
     .notNull()
     .default(sql`(unixepoch())`),
 });
+
+// --- User Settings table (Migration from JSON to SQLite) ---
+export const userSettings = sqliteTable("user_settings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  selectedModel: text("selected_model").notNull().default("claude-sonnet-4-6"),
+  selectedTemplateId: text("selected_template_id").default("default"),
+  language: text("language").default("en"),
+  telemetryConsent: text("telemetry_consent", { enum: ["opted_in", "opted_out", "undecided"] }).default("undecided"),
+  hasRunBefore: integer("has_run_before", { mode: "boolean" }).default(sql`1`),
+  autoApproveChanges: integer("auto_approve_changes", { mode: "boolean" }).default(sql`0`),
+  zoomLevel: integer("zoom_level").default(1),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
