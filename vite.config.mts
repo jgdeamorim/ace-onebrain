@@ -31,7 +31,25 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Stub Node.js/Electron-only modules so they don't crash the WebView
+      "electron": path.resolve(__dirname, "src/stubs/electron.ts"),
+      "electron-log": path.resolve(__dirname, "src/stubs/electron-log.ts"),
+      "electron-log/main": path.resolve(__dirname, "src/stubs/electron-log.ts"),
     },
+  },
+
+  optimizeDeps: {
+    // Exclude Node.js/backend-only modules from browser pre-bundling
+    exclude: [
+      "better-sqlite3",
+      "drizzle-orm",
+      "drizzle-orm/better-sqlite3",
+      "drizzle-orm/better-sqlite3/migrator",
+      "drizzle-orm/sqlite-core",
+      "shell-env",
+      "redis",
+      "ai",
+    ],
   },
 
   build: {

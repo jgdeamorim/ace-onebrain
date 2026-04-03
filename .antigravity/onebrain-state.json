@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T06:05:00Z",
+  "updated_at": "2026-04-03T10:37:56Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "707f767",
+      "msg": "fix(branding): rename Dyad to OneBrain + update Layer 5 state"
+    },
     {
       "hash": "a4203bd",
       "msg": "feat(ooda): Layer 5+6 — Claude OAuth native, OODA watcher/orient, i18n pt-BR, OODA brain states"

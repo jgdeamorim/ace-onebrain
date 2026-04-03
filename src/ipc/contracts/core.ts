@@ -14,9 +14,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 const STUB_RESPONSES: Record<string, unknown> = {
   "list-apps": {
     apps: [
-      { id: 1, name: "WowCapital", path: "/mnt/dados2/CODE-OSS/WowCapital", isFavorite: true },
-      { id: 2, name: "VS-FORGE", path: "/mnt/dados2/CODE-OSS/VS-FORGE", isFavorite: true },
-      { id: 3, name: "ACE Engine", path: "/mnt/dados2/CODE-OSS/ACE-BRAIN PANEL/OneBrain", isFavorite: false }
+      { id: 1, name: "WowCapital", path: "/mnt/dados2/CODE-OSS/WowCapital", isFavorite: true, createdAt: new Date().toISOString() },
+      { id: 2, name: "VS-FORGE", path: "/mnt/dados2/CODE-OSS/VS-FORGE", isFavorite: true, createdAt: new Date().toISOString() },
+      { id: 3, name: "ACE Engine", path: "/mnt/dados2/CODE-OSS/ACE-BRAIN PANEL/OneBrain", isFavorite: false, createdAt: new Date().toISOString() }
     ]
   },
   "get-user-settings": {
