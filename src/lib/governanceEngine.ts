@@ -80,21 +80,21 @@ export function evaluateAction(
         reason: "Notify tier — ACE executes and reports",
       };
     case "L2":
-      if (confidence >= threshold) {
+      if (confidence >= 0.95) {
         return {
           allowed: true,
           level,
           requiresReview: false,
-          autoApproveThreshold: threshold,
-          reason: `Auto-approved (confidence ${(confidence * 100).toFixed(0)}% >= ${(threshold * 100).toFixed(0)}%)`,
+          autoApproveThreshold: 0.95,
+          reason: `Auto-approved (confidence ${(confidence * 100).toFixed(0)}% >= 95%)`,
         };
       }
       return {
         allowed: false,
         level,
         requiresReview: true,
-        autoApproveThreshold: threshold,
-        reason: `Requires review (confidence ${(confidence * 100).toFixed(0)}% < ${(threshold * 100).toFixed(0)}%)`,
+        autoApproveThreshold: 0.95,
+        reason: `Requires review (confidence ${(confidence * 100).toFixed(0)}% < 95%)`,
       };
     case "L3":
       return {

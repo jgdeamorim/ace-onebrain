@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAtom } from "jotai";
+import { showError } from "@/lib/toast";
 import {
   aceStatusAtom,
   policyConfigAtom,
@@ -148,7 +149,7 @@ export function useACEGateway() {
   const updatePolicy = useCallback(
     async (domain: PolicyDomain, level: PolicyLevel) => {
       // Snapshot for rollback
-      const snapshot = policyConfig;
+      const prevConfig = policyConfig;
 
       // Optimistic update
       setPolicyConfig((prev) => ({
@@ -162,34 +163,25 @@ export function useACEGateway() {
         ),
       }));
 
-      // Push to ACE — revert on error
+      // Push to ACE — revert and show error on failure
       try {
         await invoke<string>("ace_governance_update", {
           domain,
           level,
         });
       } catch (err) {
-        // Revert optimistic update on failure
-        setPolicyConfig(snapshot);
         const msg = err instanceof Error ? err.message : String(err);
-        // Standalone/offline — keep local change (expected failure)
+        
+        // Standalone/offline — keep local change but notify sync issues
         if (msg.includes("standalone") || msg.includes("not found")) {
-          setPolicyConfig((prev) => ({
-            ...prev,
-            epoch: prev.epoch + 1,
-            updatedAt: new Date().toISOString(),
-            policies: prev.policies.map((p) =>
-              p.domain === domain
-                ? { ...p, level, overriddenAt: new Date().toISOString(), overriddenBy: "founder" as const }
-                : p,
-            ),
-          }));
+           // Standard for development, no rollback needed for offline simulation
         } else {
-          setSyncError(`Policy update failed: ${msg}`);
+          showError(`Sync failed: ${msg}`);
+          setPolicyConfig(prevConfig);
         }
       }
     },
-    [policyConfig, setPolicyConfig, setSyncError],
+    [setPolicyConfig, policyConfig],
   );
 
   // --- Review elevation request ---

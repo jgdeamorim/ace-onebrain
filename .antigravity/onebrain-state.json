@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T20:29:40Z",
+  "updated_at": "2026-04-03T20:34:42Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "4755653",
+      "msg": "fix(governance): M47 review fixes — confidence 0.82→target 0.90+"
+    },
+    {
       "hash": "8805e18",
       "msg": "feat: fase 5 — governance engine + policies tab + ACE live data"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "523e4ac",
       "msg": "feat(sidebar): add ACE dashboard link with Brain icon"
-    },
-    {
-      "hash": "cbcc3ed",
-      "msg": "chore: update antigravity state after session"
     }
   ],
   "files_key": {
