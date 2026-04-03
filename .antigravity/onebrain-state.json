@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T05:54:00Z",
+  "updated_at": "2026-04-03T06:05:00Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -45,16 +45,9 @@
       ]
     },
     "5_ooda_oauth": {
-      "status": "blueprinted",
-      "summary": "Rust modules created: identity.rs (Claude OAuth), watcher.rs (FS sensor), orient.rs (Qdrant+Mongo). Commented out pending cargo registry fix.",
-      "blocker": "Rust 1.63 installed — requires 1.77+. ~/.cargo/ does not exist. Registry is read-only.",
-      "activation_steps": [
-        "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
-        "source ~/.cargo/env",
-        "Uncomment deps in Cargo.toml (urlencoding, notify, mongodb, tauri-plugin-deep-link)",
-        "Uncomment mod declarations in lib.rs",
-        "cargo check && npx tauri build"
-      ]
+      "status": "complete",
+      "summary": "identity.rs (Claude OAuth), watcher.rs (FS sensor), orient.rs (Qdrant+Mongo). cargo check passed.",
+      "commit": "a4203bd"
     },
     "6_language": {
       "status": "code_fixed_binary_stale",
@@ -106,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "a4203bd",
+      "msg": "feat(ooda): Layer 5+6 — Claude OAuth native, OODA watcher/orient, i18n pt-BR, OODA brain states"
+    },
     {
       "hash": "6b00859",
       "msg": "docs(agents): replace Electron AGENTS.md with Tauri guide + full execution rules"
