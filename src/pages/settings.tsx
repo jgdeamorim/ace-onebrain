@@ -38,6 +38,14 @@ import {
   Database,
   Box,
   HardDrive,
+  Lock,
+  Unlock,
+  Eye,
+  Bell,
+  GitPullRequest,
+  Loader2,
+  WifiOff,
+  RefreshCw,
 } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubIntegration } from "@/components/GitHubIntegration";
@@ -63,6 +71,14 @@ import { useAtom } from "jotai";
 import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
 import { SECTION_IDS, SETTING_IDS } from "@/lib/settingsSearchIndex";
 import { cn } from "@/lib/utils";
+import { useACEGateway } from "@/hooks/useACEGateway";
+import {
+  POLICY_LEVEL_META,
+  POLICY_DOMAIN_META,
+  type PolicyLevel,
+  type PolicyDomain,
+} from "@/ipc/types/governance";
+import { evaluateDeadManSwitch } from "@/lib/governanceEngine";
 
 const SIDEBAR_ITEMS = [
   {
@@ -82,6 +98,12 @@ const SIDEBAR_ITEMS = [
     label: "ACE Control",
     description: "SecondBrain status, proposals, metrics",
     icon: Activity,
+  },
+  {
+    id: SECTION_IDS.policies,
+    label: "Policies",
+    description: "Governance levels, dynamic rules, elevations",
+    icon: Shield,
   },
   {
     id: SECTION_IDS.infrastructure,
@@ -292,7 +314,16 @@ export default function SettingsPage() {
             <ACEControlSettings />
           </section>
 
-          {/* 4. Infrastructure */}
+          {/* 4. Policies */}
+          <section id={SECTION_IDS.policies}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Policies</h2>
+              <p className="text-sm text-muted-foreground">Governance levels per domain, dynamic rules, and elevation requests.</p>
+            </div>
+            <PoliciesSettings />
+          </section>
+
+          {/* 5. Infrastructure */}
           <section id={SECTION_IDS.infrastructure}>
             <div className="mb-6 pt-6 border-t border-border/50">
               <h2 className="text-2xl font-semibold mb-1">Infrastructure</h2>
@@ -594,14 +625,23 @@ export function AISettings() {
 }
 
 export function ACEControlSettings() {
-  const proposals = [
-    { id: 1, title: "Optimize Qdrant search indexing", confidence: 0.94, type: "PR" },
-    { id: 2, title: "Refactor Redis connection pool", confidence: 0.88, type: "Patch" },
-  ];
+  const { aceStatus, elevations, loading, syncError, reviewElevation, lockdown, pollHealth } = useACEGateway();
+  const dmsState = evaluateDeadManSwitch(aceStatus);
 
-  const elevations = [
-    { id: 1, level: "L2 → L3", reason: "Autonomous Task Decomposition", time: "45m ago" },
-  ];
+  const stateConfig: Record<string, { color: string; label: string; icon: typeof Activity }> = {
+    connected: { color: "emerald", label: "ONLINE", icon: Activity },
+    autonomous: { color: "amber", label: "AUTONOMOUS", icon: Eye },
+    reconnecting: { color: "blue", label: "RECONNECTING", icon: RefreshCw },
+    offline: { color: "red", label: "OFFLINE", icon: WifiOff },
+  };
+  const sc = stateConfig[aceStatus.state] ?? stateConfig.offline;
+
+  const pendingElevations = elevations.filter((e) => e.status === "pending");
+
+  const timeSinceSync = aceStatus.lastSyncAt
+    ? Math.round((Date.now() - new Date(aceStatus.lastSyncAt).getTime()) / 1000)
+    : null;
+  const syncLabel = timeSinceSync === null ? "Never" : timeSinceSync < 60 ? `${timeSinceSync}s ago` : `${Math.round(timeSinceSync / 60)}m ago`;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -612,20 +652,37 @@ export function ACEControlSettings() {
             <Activity className="h-5 w-5 text-primary" />
             ACE Status
           </h3>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
-            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            ONLINE
+          <div className={cn(
+            "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border",
+            `bg-${sc.color}-500/10 text-${sc.color}-500 border-${sc.color}-500/20`
+          )}>
+            {loading ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <div className={cn("h-1.5 w-1.5 rounded-full", `bg-${sc.color}-500`, aceStatus.state === "connected" && "animate-pulse")} />
+            )}
+            {sc.label}
           </div>
         </div>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Health Score</span>
-            <span className="text-sm font-mono font-bold text-emerald-500">98/100</span>
+            <span className={cn(
+              "text-sm font-mono font-bold",
+              aceStatus.healthScore >= 90 ? "text-emerald-500" : aceStatus.healthScore >= 70 ? "text-amber-500" : "text-red-500"
+            )}>
+              {aceStatus.healthScore}/100
+            </span>
           </div>
           <div className="w-full bg-accent/30 h-1.5 rounded-full overflow-hidden">
-            <div 
-              className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-full transition-all duration-1000 group-hover:brightness-110" 
-              style={{ width: '98%' }}
+            <div
+              className={cn(
+                "h-full rounded-full transition-all duration-1000 group-hover:brightness-110",
+                aceStatus.healthScore >= 90 ? "bg-gradient-to-r from-emerald-600 to-emerald-400" :
+                aceStatus.healthScore >= 70 ? "bg-gradient-to-r from-amber-600 to-amber-400" :
+                "bg-gradient-to-r from-red-600 to-red-400"
+              )}
+              style={{ width: `${aceStatus.healthScore}%` }}
             />
           </div>
           <div className="flex items-center justify-between pt-2">
@@ -633,12 +690,27 @@ export function ACEControlSettings() {
               <History className="h-3 w-3" />
               Last Sync
             </span>
-            <span className="text-xs font-mono opacity-60">2 mins ago</span>
+            <button onClick={pollHealth} className="text-xs font-mono opacity-60 hover:opacity-100 hover:text-primary transition-all flex items-center gap-1">
+              <RefreshCw className="h-2.5 w-2.5" />
+              {syncLabel}
+            </button>
           </div>
+          {syncError && (
+            <div className="text-[10px] text-red-400 bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-1.5 truncate">
+              {syncError}
+            </div>
+          )}
+          {aceStatus.projects.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {aceStatus.projects.map((p) => (
+                <span key={p} className="text-[9px] bg-accent/40 px-1.5 py-0.5 rounded border border-border/50 font-mono">{p}</span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 4. Metrics Card */}
+      {/* 2. Metrics Card */}
       <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
@@ -647,123 +719,359 @@ export function ACEControlSettings() {
           </h3>
           <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground opacity-50 flex items-center gap-1">
             <TrendingUp className="h-3 w-3" />
-            LIVE
+            {aceStatus.state === "connected" ? "LIVE" : "STALE"}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
             <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Actions/Day</div>
-            <div className="text-xl font-bold tracking-tight">1,284</div>
+            <div className="text-xl font-bold tracking-tight">{aceStatus.actionsToday.toLocaleString()}</div>
           </div>
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
             <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Errors</div>
-            <div className="text-xl font-bold text-emerald-500">0</div>
-          </div>
-          <div className="col-span-2 bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
-            <div className="flex justify-between items-end">
-              <div>
-                <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Total Uptime</div>
-                <div className="text-xl font-bold tracking-tight">14d 06h 22m</div>
-              </div>
-              <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
-                <Activity className="h-4 w-4 text-emerald-500" />
-              </div>
+            <div className={cn("text-xl font-bold", aceStatus.errorsToday === 0 ? "text-emerald-500" : "text-red-500")}>
+              {aceStatus.errorsToday}
             </div>
           </div>
+          <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Error Rate (1h)</div>
+            <div className={cn("text-xl font-bold", aceStatus.errorRate1h <= 0.05 ? "text-emerald-500" : aceStatus.errorRate1h <= 0.10 ? "text-amber-500" : "text-red-500")}>
+              {(aceStatus.errorRate1h * 100).toFixed(1)}%
+            </div>
+          </div>
+          <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Confidence (7d)</div>
+            <div className={cn("text-xl font-bold", aceStatus.confidenceAvg7d >= 0.90 ? "text-emerald-500" : "text-amber-500")}>
+              {(aceStatus.confidenceAvg7d * 100).toFixed(0)}%
+            </div>
+          </div>
+          {aceStatus.uptime && (
+            <div className="col-span-2 bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
+              <div className="flex justify-between items-end">
+                <div>
+                  <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Total Uptime</div>
+                  <div className="text-xl font-bold tracking-tight">{aceStatus.uptime}</div>
+                </div>
+                <div className={cn("h-8 w-8 rounded-full flex items-center justify-center border", `bg-${sc.color}-500/10 border-${sc.color}-500/20`)}>
+                  <Activity className={cn("h-4 w-4", `text-${sc.color}-500`)} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 2. Proposals Card */}
+      {/* 3. Dead Man Switch Alert (if active) */}
+      {dmsState.active && (
+        <div className="md:col-span-2 bg-red-500/5 border border-red-500/20 rounded-xl p-6">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-medium text-red-500 leading-none">Dead Man Switch Active</h3>
+              <p className="text-xs text-red-400/70 mt-1">{dmsState.message}</p>
+            </div>
+            <div className="ml-auto">
+              <span className={cn(
+                "text-[10px] font-bold px-3 py-1.5 rounded-full border uppercase",
+                dmsState.degradationLevel === "lockdown" ? "bg-red-500/20 text-red-500 border-red-500/30" : "bg-amber-500/20 text-amber-500 border-amber-500/30"
+              )}>
+                {dmsState.degradationLevel}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Elevation Requests */}
       <div className="md:col-span-2 bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
-               <FlaskConical className="h-5 w-5" />
+            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+              <Shield className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg font-medium leading-none">Pending Proposals</h3>
-              <p className="text-xs text-muted-foreground mt-1 text-[11px]">Review AI generated changes and patches</p>
+              <h3 className="text-lg font-medium leading-none">Elevation Requests</h3>
+              <p className="text-xs text-muted-foreground mt-1 text-[11px]">ACE requests for higher autonomy in specific domains</p>
             </div>
           </div>
-          <div className="bg-amber-500/10 text-amber-500 text-[10px] font-bold px-2.5 py-1 rounded-full border border-amber-500/20 shadow-sm animate-pulse">
-            2 PENDING REVIEW
+          {pendingElevations.length > 0 && (
+            <div className="bg-indigo-500/10 text-indigo-500 text-[10px] font-bold px-2.5 py-1 rounded-full border border-indigo-500/20 shadow-sm animate-pulse">
+              {pendingElevations.length} PENDING
+            </div>
+          )}
+        </div>
+        {pendingElevations.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground/50">
+            <Shield className="h-8 w-8 mx-auto mb-2 opacity-30" />
+            <p className="text-sm">No pending elevation requests</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {pendingElevations.map((e) => (
+              <div key={e.id} className="flex items-center justify-between p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/10 hover:bg-indigo-500/10 transition-all group/elev">
+                <div className="flex items-center gap-4">
+                  <div className="h-12 w-12 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20 text-indigo-500 group-hover/elev:scale-110 transition-transform shadow-sm">
+                    <ArrowUpCircle className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <div className="text-base font-bold text-indigo-500 flex items-center gap-2 tracking-tight">
+                      {e.currentLevel} → {e.requestedLevel}
+                      <span className="text-[9px] bg-indigo-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest font-bold">
+                        {POLICY_DOMAIN_META[e.domain]?.label ?? e.domain}
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5 font-medium">{e.reason}</div>
+                    <div className="text-[10px] text-muted-foreground/60 mt-0.5">
+                      Confidence: <span className={cn("font-bold", e.confidence >= 0.9 ? "text-emerald-500" : "text-amber-500")}>{(e.confidence * 100).toFixed(0)}%</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="ghost"
+                    className="h-9 w-9 p-0 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-all"
+                    onClick={() => reviewElevation(e.id, "reject")}
+                  >
+                    <X className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-9 gap-2 border-indigo-500/20 hover:bg-indigo-500/10 hover:text-indigo-500 hover:border-indigo-500/40 rounded-lg px-4 transition-all shadow-sm"
+                    onClick={() => reviewElevation(e.id, "approve")}
+                  >
+                    <Check className="h-4 w-4 text-emerald-500 font-bold" />
+                    <span className="font-medium text-sm">Authorize</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 5. Quick Actions */}
+      <div className="md:col-span-2 flex items-center gap-3 pt-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs gap-1.5 border-red-500/20 text-red-500 hover:bg-red-500/10 hover:border-red-500/40"
+          onClick={lockdown}
+        >
+          <Lock className="h-3.5 w-3.5" />
+          Emergency Lockdown
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs gap-1.5"
+          onClick={pollHealth}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Force Sync
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// =============================================================================
+// Policies Settings — Governance Visual Editor
+// =============================================================================
+
+const LEVEL_COLORS: Record<PolicyLevel, string> = {
+  L0: "emerald",
+  L1: "blue",
+  L2: "amber",
+  L3: "orange",
+  L4: "red",
+};
+
+const DOMAIN_ICONS: Record<PolicyDomain, typeof Activity> = {
+  health: Activity,
+  containers: Box,
+  config: Settings2,
+  code: Terminal,
+  deploy: GitPullRequest,
+  data: Database,
+  billing: HardDrive,
+  security: Shield,
+};
+
+function PolicyLevelBadge({ level, size = "sm" }: { level: PolicyLevel; size?: "sm" | "lg" }) {
+  const meta = POLICY_LEVEL_META[level];
+  const color = LEVEL_COLORS[level];
+  const sizeClass = size === "lg" ? "px-3 py-1.5 text-xs" : "px-2 py-0.5 text-[10px]";
+  return (
+    <span className={cn(
+      sizeClass, "font-bold rounded-full border uppercase tracking-wider",
+      `bg-${color}-500/10 text-${color}-500 border-${color}-500/20`
+    )}>
+      {level} — {meta.label}
+    </span>
+  );
+}
+
+function PolicyLevelSelector({ domain, currentLevel, onChange }: {
+  domain: PolicyDomain;
+  currentLevel: PolicyLevel;
+  onChange: (level: PolicyLevel) => void;
+}) {
+  const levels: PolicyLevel[] = ["L0", "L1", "L2", "L3", "L4"];
+  return (
+    <div className="flex gap-1">
+      {levels.map((level) => {
+        const color = LEVEL_COLORS[level];
+        const isActive = level === currentLevel;
+        return (
+          <button
+            key={level}
+            onClick={() => onChange(level)}
+            className={cn(
+              "px-2.5 py-1 text-[10px] font-bold rounded-md border transition-all duration-200 uppercase tracking-wider",
+              isActive
+                ? `bg-${color}-500/20 text-${color}-500 border-${color}-500/30 shadow-sm`
+                : "bg-accent/20 text-muted-foreground/50 border-border/30 hover:bg-accent/40 hover:text-foreground"
+            )}
+            title={POLICY_LEVEL_META[level].description}
+          >
+            {level}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PoliciesSettings() {
+  const { policyConfig, rules, history, updatePolicy, lockdown } = useACEGateway();
+
+  return (
+    <div className="space-y-6">
+      {/* Domain x Level Grid */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h3 className="text-lg font-medium flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" />
+              Domain Policies
+            </h3>
+            <p className="text-[11px] text-muted-foreground mt-1">Set autonomy level for each action domain. Higher = more restricted.</p>
+          </div>
+          <div className="text-[10px] text-muted-foreground font-mono bg-accent/30 px-2 py-1 rounded border border-border/50">
+            epoch: {policyConfig.epoch}
           </div>
         </div>
-        <div className="space-y-3">
-          {proposals.map((p) => (
-            <div key={p.id} className="flex items-center justify-between p-3.5 rounded-xl bg-accent/10 border border-border/50 hover:bg-accent/20 transition-all duration-200 group/item">
-              <div className="flex items-center gap-4">
-                <div className="h-10 w-10 rounded-lg bg-card flex items-center justify-center border border-border group-hover/item:border-primary/50 transition-colors shadow-inner">
-                  <Terminal className="h-5 w-5 opacity-60 group-hover/item:text-primary transition-colors" />
+
+        <div className="space-y-2">
+          {policyConfig.policies.map((entry) => {
+            const Icon = DOMAIN_ICONS[entry.domain] ?? Activity;
+            const meta = POLICY_DOMAIN_META[entry.domain];
+            return (
+              <div key={entry.domain} className="flex items-center justify-between p-3 rounded-lg bg-accent/5 border border-border/30 hover:bg-accent/10 transition-colors group">
+                <div className="flex items-center gap-3 min-w-[200px]">
+                  <div className="h-8 w-8 rounded-md bg-accent/30 flex items-center justify-center border border-border/50 group-hover:border-primary/30 transition-colors">
+                    <Icon className="h-4 w-4 opacity-60 group-hover:text-primary transition-colors" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium">{meta?.label ?? entry.domain}</div>
+                    {entry.overriddenBy && (
+                      <div className="text-[9px] text-muted-foreground/50 flex items-center gap-1 mt-0.5">
+                        overridden by <span className="font-mono">{entry.overriddenBy}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                   <div className="text-sm font-semibold tracking-tight">{p.title}</div>
-                   <div className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
-                     <span className="bg-card px-1.5 py-0.5 rounded border border-border/80 uppercase tracking-wider font-mono">{p.type}</span>
-                     <span>•</span>
-                     <span className={cn(
-                       "font-bold uppercase tracking-tight",
-                       p.confidence >= 0.9 ? "text-emerald-500" : "text-amber-500"
-                     )}>
-                       Confidence: {(p.confidence * 100).toFixed(0)}%
-                     </span>
-                   </div>
-                </div>
+                <PolicyLevelSelector
+                  domain={entry.domain}
+                  currentLevel={entry.level}
+                  onChange={(level) => updatePolicy(entry.domain, level)}
+                />
               </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Dynamic Rules */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm">
+        <div className="mb-5">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <Zap className="h-5 w-5 text-amber-500" />
+            Dynamic Rules
+          </h3>
+          <p className="text-[11px] text-muted-foreground mt-1">Automatic policy adjustments based on ACE behavior and founder status.</p>
+        </div>
+
+        <div className="space-y-2">
+          {rules.map((rule) => (
+            <div key={rule.id} className={cn(
+              "flex items-center justify-between p-3 rounded-lg border transition-colors",
+              rule.enabled ? "bg-accent/5 border-border/30" : "bg-accent/5 border-border/20 opacity-50"
+            )}>
               <div className="flex items-center gap-3">
-                <Button variant="ghost" className="h-9 w-9 p-0 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-all">
-                  <X className="h-5 w-5" />
-                </Button>
-                <Button variant="outline" className="h-9 gap-2 border-primary/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 rounded-lg px-4 transition-all shadow-sm">
-                  <Check className="h-4 w-4 text-emerald-500 font-bold" />
-                  <span className="font-medium text-sm">Approve</span>
-                </Button>
+                <div className={cn(
+                  "h-2 w-2 rounded-full",
+                  rule.enabled ? "bg-emerald-500" : "bg-muted-foreground/30"
+                )} />
+                <div>
+                  <div className="text-sm font-medium">{rule.name}</div>
+                  <div className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                    <span className="font-mono bg-accent/30 px-1 py-0.5 rounded text-[9px]">{rule.condition}</span>
+                    <span>→</span>
+                    <span className="font-mono">{rule.action}</span>
+                    {rule.targetLevel && <PolicyLevelBadge level={rule.targetLevel} />}
+                  </div>
+                  {rule.lastTriggered && (
+                    <div className="text-[9px] text-amber-500/70 mt-0.5">
+                      Last triggered: {new Date(rule.lastTriggered).toLocaleString()}
+                    </div>
+                  )}
+                </div>
               </div>
+              <Switch
+                checked={rule.enabled}
+                onCheckedChange={() => {/* TODO: toggle rule via hook */}}
+              />
             </div>
           ))}
         </div>
       </div>
 
-      {/* 3. Elevations Card */}
-      <div className="md:col-span-2 bg-card/50 border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
-        <div className="flex items-center justify-between mb-5">
-           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
-               <Shield className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-medium leading-none">Security Elevations</h3>
-              <p className="text-xs text-muted-foreground mt-1 text-[11px]">Permission upgrades for autonomous execution</p>
-            </div>
+      {/* Policy History */}
+      <div className="bg-card/50 border border-border rounded-xl p-6 shadow-sm">
+        <div className="mb-5">
+          <h3 className="text-lg font-medium flex items-center gap-2">
+            <History className="h-5 w-5 text-muted-foreground" />
+            Policy History
+          </h3>
+          <p className="text-[11px] text-muted-foreground mt-1">Audit trail of all policy changes.</p>
+        </div>
+
+        {history.length === 0 ? (
+          <div className="text-center py-6 text-muted-foreground/40">
+            <History className="h-6 w-6 mx-auto mb-2 opacity-30" />
+            <p className="text-xs">No policy changes recorded yet</p>
           </div>
-        </div>
-        <div className="space-y-3">
-          {elevations.map((e) => (
-            <div key={e.id} className="flex items-center justify-between p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/10 hover:bg-indigo-500/10 transition-all group/elev">
-              <div className="flex items-center gap-4">
-                <div className="h-12 w-12 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20 text-indigo-500 group-hover/elev:scale-110 transition-transform shadow-sm">
-                  <ArrowUpCircle className="h-7 w-7" />
+        ) : (
+          <div className="space-y-1.5 max-h-[300px] overflow-y-auto custom-scrollbar">
+            {history.slice(0, 50).map((change) => (
+              <div key={change.id} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-accent/10 transition-colors text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-muted-foreground w-24 truncate">{POLICY_DOMAIN_META[change.domain]?.label ?? change.domain}</span>
+                  <PolicyLevelBadge level={change.previousLevel} />
+                  <span className="text-muted-foreground/40">→</span>
+                  <PolicyLevelBadge level={change.newLevel} />
                 </div>
-                <div>
-                  <div className="text-base font-bold text-indigo-500 flex items-center gap-2 tracking-tight">
-                    {e.level}
-                    <span className="text-[9px] bg-indigo-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest font-bold">REQUESTED</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-0.5 font-medium">{e.reason}</div>
+                <div className="flex items-center gap-2 text-[10px] text-muted-foreground/50">
+                  <span className="font-mono">{change.changedBy}</span>
+                  <span>{new Date(change.timestamp).toLocaleTimeString()}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 bg-card/50 px-3 py-1.5 rounded-lg border border-border/50 font-medium">
-                  <Clock className="h-3.5 w-3.5" />
-                  {e.time}
-                </div>
-                <Button className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 font-bold px-6 h-10 rounded-lg transition-all active:scale-95">
-                  Authorize
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

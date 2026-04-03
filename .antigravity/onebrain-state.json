@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T19:34:18Z",
+  "updated_at": "2026-04-03T20:10:28Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "7a21df2",
+      "msg": "feat: fase 4.3 — @Mention dropdown with ContextScope"
+    },
+    {
       "hash": "abf3ad8",
       "msg": "feat: fase 3 sprint 7 — settings sidebar 6 tabs + ACE Control + Infrastructure cards"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "d70e1d9",
       "msg": "fix(stubs): M47 adversarial review — safer stub types"
-    },
-    {
-      "hash": "3df9c40",
-      "msg": "feat(antigravity): project state sync + auto-update script"
     }
   ],
   "files_key": {

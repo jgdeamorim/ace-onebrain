@@ -10,6 +10,7 @@ export const SECTION_IDS = {
   experiments: "experiments",
   dangerZone: "danger-zone",
   aceControl: "ace-control",
+  policies: "policies",
   infrastructure: "infrastructure",
   advanced: "advanced-settings",
 } as const;

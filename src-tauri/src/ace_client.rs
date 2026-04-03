@@ -132,3 +132,57 @@ pub async fn ace_openai(
     });
     ace_post("/llm/openai", &body.to_string()).await
 }
+
+// =============================================================================
+// Governance Commands
+// =============================================================================
+
+/// Fetch full governance state (policies, elevations, rules, history, metrics)
+#[tauri::command]
+pub async fn ace_governance_get() -> Result<String, String> {
+    if is_standalone() {
+        return Ok(r#"{"_standalone":true,"policies":null,"elevations":[],"rules":[],"history":[]}"#.to_string());
+    }
+    ace_get("/governance").await
+}
+
+/// Update a single policy domain level
+#[tauri::command]
+pub async fn ace_governance_update(domain: String, level: String) -> Result<String, String> {
+    if is_standalone() {
+        return Err("Governance update unavailable in standalone mode".to_string());
+    }
+    if domain.len() > 30 || level.len() > 5 {
+        return Err("Invalid domain or level".to_string());
+    }
+    let body = serde_json::json!({ "domain": domain, "level": level });
+    ace_post("/governance/policy", &body.to_string()).await
+}
+
+/// Review an elevation request (approve/reject)
+#[tauri::command]
+pub async fn ace_governance_review_elevation(
+    elevation_id: String, decision: String, note: String,
+) -> Result<String, String> {
+    if is_standalone() {
+        return Err("Elevation review unavailable in standalone mode".to_string());
+    }
+    if elevation_id.len() > 100 || decision.len() > 10 {
+        return Err("Invalid parameters".to_string());
+    }
+    let body = serde_json::json!({
+        "elevation_id": elevation_id,
+        "decision": decision,
+        "note": note,
+    });
+    ace_post("/governance/elevation/review", &body.to_string()).await
+}
+
+/// Emergency lockdown — set all domains to L4
+#[tauri::command]
+pub async fn ace_governance_lockdown() -> Result<String, String> {
+    if is_standalone() {
+        return Ok(r#"{"_standalone":true,"lockdown":true}"#.to_string());
+    }
+    ace_post("/governance/lockdown", "{}").await
+}

@@ -53,6 +53,7 @@ export { freeAgentQuotaContracts } from "./free_agent_quota";
 export { audioContracts } from "./audio";
 export { mediaContracts } from "./media";
 export { imageGenerationContracts } from "./image_generation";
+export { governanceContracts } from "./governance";
 
 // =============================================================================
 // Client Exports
@@ -85,6 +86,7 @@ export { freeAgentQuotaClient } from "./free_agent_quota";
 export { audioClient } from "./audio";
 export { mediaClient } from "./media";
 export { imageGenerationClient } from "./image_generation";
+export { governanceClient } from "./governance";
 
 // =============================================================================
 // Type Exports
