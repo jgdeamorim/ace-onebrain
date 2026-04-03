@@ -147,6 +147,9 @@ export function useACEGateway() {
   // --- Update a single policy ---
   const updatePolicy = useCallback(
     async (domain: PolicyDomain, level: PolicyLevel) => {
+      // Snapshot for rollback
+      const snapshot = policyConfig;
+
       // Optimistic update
       setPolicyConfig((prev) => ({
         ...prev,
@@ -159,17 +162,34 @@ export function useACEGateway() {
         ),
       }));
 
-      // Try to push to ACE
+      // Push to ACE — revert on error
       try {
         await invoke<string>("ace_governance_update", {
           domain,
           level,
         });
-      } catch {
-        // ACE unreachable — local update persists, will sync on reconnect
+      } catch (err) {
+        // Revert optimistic update on failure
+        setPolicyConfig(snapshot);
+        const msg = err instanceof Error ? err.message : String(err);
+        // Standalone/offline — keep local change (expected failure)
+        if (msg.includes("standalone") || msg.includes("not found")) {
+          setPolicyConfig((prev) => ({
+            ...prev,
+            epoch: prev.epoch + 1,
+            updatedAt: new Date().toISOString(),
+            policies: prev.policies.map((p) =>
+              p.domain === domain
+                ? { ...p, level, overriddenAt: new Date().toISOString(), overriddenBy: "founder" as const }
+                : p,
+            ),
+          }));
+        } else {
+          setSyncError(`Policy update failed: ${msg}`);
+        }
       }
     },
-    [setPolicyConfig],
+    [policyConfig, setPolicyConfig, setSyncError],
   );
 
   // --- Review elevation request ---

@@ -39,15 +39,15 @@ export const PolicyDomain = z.enum([
 ]);
 export type PolicyDomain = z.infer<typeof PolicyDomain>;
 
-export const POLICY_DOMAIN_META: Record<PolicyDomain, { label: string; icon: string; defaultLevel: PolicyLevel }> = {
-  health:     { label: "Health & Metrics",    icon: "Activity",     defaultLevel: "L0" },
-  containers: { label: "Containers",          icon: "Box",          defaultLevel: "L1" },
-  config:     { label: "Configuration",       icon: "Settings2",    defaultLevel: "L2" },
-  code:       { label: "Code Changes",        icon: "Terminal",     defaultLevel: "L3" },
-  deploy:     { label: "Deployments",         icon: "Rocket",       defaultLevel: "L3" },
-  data:       { label: "Data & Databases",    icon: "Database",     defaultLevel: "L4" },
-  billing:    { label: "Billing & Costs",     icon: "CreditCard",   defaultLevel: "L4" },
-  security:   { label: "Security",            icon: "Shield",       defaultLevel: "L4" },
+export const POLICY_DOMAIN_META: Record<PolicyDomain, { label: string; icon: string; defaultLevel: PolicyLevel; autoApproveThreshold: number }> = {
+  health:     { label: "Health & Metrics",    icon: "Activity",     defaultLevel: "L0", autoApproveThreshold: 0.90 },
+  containers: { label: "Containers",          icon: "Box",          defaultLevel: "L1", autoApproveThreshold: 0.90 },
+  config:     { label: "Configuration",       icon: "Settings2",    defaultLevel: "L2", autoApproveThreshold: 0.90 },
+  code:       { label: "Code Changes",        icon: "Terminal",     defaultLevel: "L3", autoApproveThreshold: 0.90 },
+  deploy:     { label: "Deployments",         icon: "Rocket",       defaultLevel: "L3", autoApproveThreshold: 0.95 },
+  data:       { label: "Data & Databases",    icon: "Database",     defaultLevel: "L4", autoApproveThreshold: 0.95 },
+  billing:    { label: "Billing & Costs",     icon: "CreditCard",   defaultLevel: "L4", autoApproveThreshold: 0.95 },
+  security:   { label: "Security",            icon: "Shield",       defaultLevel: "L4", autoApproveThreshold: 0.95 },
 };
 
 // =============================================================================

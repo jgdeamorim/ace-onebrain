@@ -137,6 +137,12 @@ pub async fn ace_openai(
 // Governance Commands
 // =============================================================================
 
+const VALID_DOMAINS: &[&str] = &[
+    "health", "containers", "config", "code", "deploy", "data", "billing", "security",
+];
+const VALID_LEVELS: &[&str] = &["L0", "L1", "L2", "L3", "L4"];
+const VALID_DECISIONS: &[&str] = &["approve", "reject"];
+
 /// Fetch full governance state (policies, elevations, rules, history, metrics)
 #[tauri::command]
 pub async fn ace_governance_get() -> Result<String, String> {
@@ -152,8 +158,11 @@ pub async fn ace_governance_update(domain: String, level: String) -> Result<Stri
     if is_standalone() {
         return Err("Governance update unavailable in standalone mode".to_string());
     }
-    if domain.len() > 30 || level.len() > 5 {
-        return Err("Invalid domain or level".to_string());
+    if !VALID_DOMAINS.contains(&domain.as_str()) {
+        return Err(format!("Invalid domain '{}'. Valid: {:?}", domain, VALID_DOMAINS));
+    }
+    if !VALID_LEVELS.contains(&level.as_str()) {
+        return Err(format!("Invalid level '{}'. Valid: {:?}", level, VALID_LEVELS));
     }
     let body = serde_json::json!({ "domain": domain, "level": level });
     ace_post("/governance/policy", &body.to_string()).await
@@ -167,8 +176,16 @@ pub async fn ace_governance_review_elevation(
     if is_standalone() {
         return Err("Elevation review unavailable in standalone mode".to_string());
     }
-    if elevation_id.len() > 100 || decision.len() > 10 {
-        return Err("Invalid parameters".to_string());
+    if !VALID_DECISIONS.contains(&decision.as_str()) {
+        return Err(format!("Invalid decision '{}'. Valid: {:?}", decision, VALID_DECISIONS));
+    }
+    // Sanitize elevation_id: alphanumeric + hyphens only, max 100 chars
+    if elevation_id.len() > 100 || !elevation_id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+        return Err("Invalid elevation_id format".to_string());
+    }
+    // Note: max 500 chars, no control characters
+    if note.len() > 500 || note.chars().any(|c| c.is_control() && c != '\n') {
+        return Err("Invalid note (max 500 chars, no control characters)".to_string());
     }
     let body = serde_json::json!({
         "elevation_id": elevation_id,

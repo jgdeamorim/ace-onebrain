@@ -626,6 +626,7 @@ export function AISettings() {
 
 export function ACEControlSettings() {
   const { aceStatus, elevations, loading, syncError, reviewElevation, lockdown, pollHealth } = useACEGateway();
+  const [isLockdownDialogOpen, setIsLockdownDialogOpen] = useState(false);
   const dmsState = evaluateDeadManSwitch(aceStatus);
 
   const stateConfig: Record<string, { color: string; label: string; icon: typeof Activity }> = {
@@ -857,7 +858,7 @@ export function ACEControlSettings() {
           variant="outline"
           size="sm"
           className="text-xs gap-1.5 border-red-500/20 text-red-500 hover:bg-red-500/10 hover:border-red-500/40"
-          onClick={lockdown}
+          onClick={() => setIsLockdownDialogOpen(true)}
         >
           <Lock className="h-3.5 w-3.5" />
           Emergency Lockdown
@@ -872,6 +873,16 @@ export function ACEControlSettings() {
           Force Sync
         </Button>
       </div>
+
+      <ConfirmationDialog
+        isOpen={isLockdownDialogOpen}
+        title="Emergency Lockdown"
+        message="This will set ALL domains to L4 (blocked). ACE will be unable to perform ANY autonomous action until you manually restore levels. This affects all projects. Are you sure?"
+        confirmText="Confirm Lockdown"
+        cancelText="Cancel"
+        onConfirm={() => { lockdown(); setIsLockdownDialogOpen(false); }}
+        onCancel={() => setIsLockdownDialogOpen(false)}
+      />
     </div>
   );
 }

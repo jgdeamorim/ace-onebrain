@@ -49,6 +49,7 @@ export type ActionDecision = {
 
 /**
  * Evaluate whether ACE can perform an action in a given domain.
+ * Auto-approve threshold is per-domain (0.95 for critical domains like data/billing/security).
  * @param config Current policy configuration
  * @param domain The domain of the action
  * @param confidence ACE's confidence in the action (0-1)
@@ -59,6 +60,7 @@ export function evaluateAction(
   confidence: number,
 ): ActionDecision {
   const level = getPolicyLevel(config, domain);
+  const threshold = POLICY_DOMAIN_META[domain].autoApproveThreshold;
 
   switch (level) {
     case "L0":
@@ -78,21 +80,21 @@ export function evaluateAction(
         reason: "Notify tier — ACE executes and reports",
       };
     case "L2":
-      if (confidence >= 0.90) {
+      if (confidence >= threshold) {
         return {
           allowed: true,
           level,
           requiresReview: false,
-          autoApproveThreshold: 0.90,
-          reason: `Auto-approved (confidence ${(confidence * 100).toFixed(0)}% >= 90%)`,
+          autoApproveThreshold: threshold,
+          reason: `Auto-approved (confidence ${(confidence * 100).toFixed(0)}% >= ${(threshold * 100).toFixed(0)}%)`,
         };
       }
       return {
         allowed: false,
         level,
         requiresReview: true,
-        autoApproveThreshold: 0.90,
-        reason: `Requires review (confidence ${(confidence * 100).toFixed(0)}% < 90%)`,
+        autoApproveThreshold: threshold,
+        reason: `Requires review (confidence ${(confidence * 100).toFixed(0)}% < ${(threshold * 100).toFixed(0)}%)`,
       };
     case "L3":
       return {
@@ -218,9 +220,14 @@ export type DeadManSwitchState = {
 
 /**
  * Evaluate Dead Man Switch state based on founder offline duration.
+ * Grace period: health domain (L0) always remains accessible so ACE can self-heal infra.
  * 0-24h: normal
- * 24-48h: freeze levels (no new elevations)
- * 48h+: lockdown (all L4)
+ * 24-48h: freeze levels (no new elevations), but health+containers stay operational
+ * 48h+: lockdown (most domains L4), health stays at L1 so ACE can still report
+ *
+ * Note: founderOfflineSince tracks consecutive offline time. A brief reconnection
+ * (even a single successful health poll) resets the timer, preventing false triggers
+ * from transient internet outages.
  */
 export function evaluateDeadManSwitch(status: ACEStatus): DeadManSwitchState {
   if (!status.founderOfflineSince) {
@@ -244,7 +251,7 @@ export function evaluateDeadManSwitch(status: ACEStatus): DeadManSwitchState {
       active: true,
       offlineHours,
       degradationLevel: "freeze",
-      message: `Founder offline ${offlineHours.toFixed(1)}h — levels frozen, no elevations allowed`,
+      message: `Founder offline ${offlineHours.toFixed(1)}h — levels frozen, no elevations. Health/containers remain operational.`,
     };
   }
 
@@ -252,7 +259,7 @@ export function evaluateDeadManSwitch(status: ACEStatus): DeadManSwitchState {
     active: true,
     offlineHours,
     degradationLevel: "lockdown",
-    message: `Founder offline ${offlineHours.toFixed(1)}h — DEAD MAN SWITCH: full lockdown`,
+    message: `Founder offline ${offlineHours.toFixed(1)}h — DEAD MAN SWITCH: most domains locked. Health stays at L1 for self-reporting.`,
   };
 }
 
