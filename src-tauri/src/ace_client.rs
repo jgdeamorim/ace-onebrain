@@ -1,20 +1,30 @@
 /// ACE Gateway client — connects OneBrain to ACE VPS backend.
+/// When ACE_STANDALONE=1 (or ACE_GATEWAY_URL is unset and vs1 is unreachable),
+/// commands return local stub data so OneBrain works fully offline.
 
 const MAX_PROMPT_LEN: usize = 8000;
 const M2M_SYSTEM: &str = "You are an API. Respond with concise, structured data only. No greetings, no markdown. Direct answers.";
 
-fn gateway_url() -> String {
-    std::env::var("ACE_GATEWAY_URL")
-        .unwrap_or_else(|_| "https://ace.progesta.com.br".to_string())
+fn gateway_url() -> Option<String> {
+    std::env::var("ACE_GATEWAY_URL").ok()
 }
 
 fn gateway_token() -> String {
     std::env::var("ACE_API_TOKEN").unwrap_or_default()
 }
 
+fn is_standalone() -> bool {
+    std::env::var("ACE_STANDALONE").unwrap_or_default() == "1"
+        || gateway_url().is_none()
+}
+
 async fn ace_get(path: &str) -> Result<String, String> {
-    let url = format!("{}{}", gateway_url(), path);
-    let resp = reqwest::Client::new()
+    let base = gateway_url().ok_or_else(|| "ACE_GATEWAY_URL not set".to_string())?;
+    let url = format!("{}{}", base, path);
+    let resp = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?
         .get(&url)
         .bearer_auth(gateway_token())
         .send().await
@@ -26,8 +36,12 @@ async fn ace_get(path: &str) -> Result<String, String> {
 }
 
 async fn ace_post(path: &str, body: &str) -> Result<String, String> {
-    let url = format!("{}{}", gateway_url(), path);
-    let resp = reqwest::Client::new()
+    let base = gateway_url().ok_or_else(|| "ACE_GATEWAY_URL not set".to_string())?;
+    let url = format!("{}{}", base, path);
+    let resp = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?
         .post(&url)
         .bearer_auth(gateway_token())
         .header("Content-Type", "application/json")
@@ -48,11 +62,18 @@ async fn ace_post(path: &str, body: &str) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn ace_health() -> Result<String, String> {
+    if is_standalone() {
+        return Ok(r#"{"status":"standalone","mode":"offline","note":"Set ACE_GATEWAY_URL to connect to vs1"}"#.to_string());
+    }
     ace_get("/health").await
 }
 
 #[tauri::command]
 pub async fn ace_dashboard(project: Option<String>) -> Result<String, String> {
+    if is_standalone() {
+        // M47 review: stub data marked _standalone=true to prevent KI cache poisoning on reconnect
+        return Ok(r#"{"_standalone":true,"status":{"running":false,"stage":"standalone","gaps_found":0,"fixed_this_run":0,"chunks_synced":0},"gaps":{"total":0,"by_severity":{}},"cycles":{"total":0,"last_cycle":"—"},"containers":{},"insight":"OneBrain running in standalone mode. Set ACE_GATEWAY_URL to connect to vs1 backend."}"#.to_string());
+    }
     let p = project.unwrap_or_else(|| "ace".to_string());
     if p.contains('/') || p.contains("..") || p.len() > 50 {
         return Err("Invalid project name".to_string());
@@ -62,6 +83,9 @@ pub async fn ace_dashboard(project: Option<String>) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn ace_usage() -> Result<String, String> {
+    if is_standalone() {
+        return Ok(r#"{"date":"—","usage":{}}"#.to_string());
+    }
     ace_get("/llm/usage").await
 }
 
@@ -71,6 +95,9 @@ pub async fn ace_chat(
     model: Option<String>, temperature: Option<f64>,
     system: Option<String>, max_tokens: Option<u32>,
 ) -> Result<String, String> {
+    if is_standalone() {
+        return Err("ACE chat unavailable in standalone mode. Set ACE_GATEWAY_URL to connect.".to_string());
+    }
     if prompt.is_empty() { return Err("Prompt empty".to_string()); }
     if prompt.len() > MAX_PROMPT_LEN { return Err(format!("Prompt too long (max {})", MAX_PROMPT_LEN)); }
     let body = serde_json::json!({
@@ -90,6 +117,9 @@ pub async fn ace_openai(
     model: Option<String>, temperature: Option<f64>,
     system: Option<String>, max_tokens: Option<u32>,
 ) -> Result<String, String> {
+    if is_standalone() {
+        return Err("ACE OpenAI proxy unavailable in standalone mode. Set ACE_GATEWAY_URL to connect.".to_string());
+    }
     if prompt.is_empty() { return Err("Prompt empty".to_string()); }
     if prompt.len() > MAX_PROMPT_LEN { return Err(format!("Prompt too long (max {})", MAX_PROMPT_LEN)); }
     let sys = system.unwrap_or_else(|| M2M_SYSTEM.to_string());

@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T10:37:56Z",
+  "updated_at": "2026-04-03T10:38:07Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "fd740d4",
+      "msg": "fix(vite): resolve missing imports + browser stubs for Tauri WebView"
+    },
+    {
       "hash": "707f767",
       "msg": "fix(branding): rename Dyad to OneBrain + update Layer 5 state"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "469a6a2",
       "msg": "feat(antigravity): add MCP servers, rules, and workflows"
-    },
-    {
-      "hash": "64a8988",
-      "msg": "fix(security): M47 adversarial fixes for Layer 3 Rust commands"
     }
   ],
   "files_key": {

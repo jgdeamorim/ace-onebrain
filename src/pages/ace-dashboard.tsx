@@ -98,10 +98,24 @@ export default function AceDashboardPage() {
   }
 
   if (dashError) {
+    const isStandalone = String(dashError).includes("standalone") || String(dashError).includes("ACE_GATEWAY_URL");
     return (
-      <div className="p-6">
-        <div className="text-red-400 text-sm">Failed to connect to ACE: {String(dashError)}</div>
-        <div className="text-zinc-600 text-xs mt-2">Check ACE_GATEWAY_URL and network connectivity</div>
+      <div className="p-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-semibold text-white">ACE Engine</h1>
+          <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-zinc-700 text-zinc-400">OFFLINE</span>
+        </div>
+        {isStandalone ? (
+          <div className="bg-zinc-900 border border-zinc-700 rounded-lg p-4 text-sm text-zinc-400">
+            <div className="font-medium text-zinc-300 mb-1">Modo standalone ativo</div>
+            <div className="text-xs text-zinc-500">OneBrain está rodando independente do vs1. Para conectar ao ACE Engine, defina a variável de ambiente <code className="bg-zinc-800 px-1 rounded">ACE_GATEWAY_URL</code>.</div>
+          </div>
+        ) : (
+          <div className="bg-zinc-900 border border-red-900/50 rounded-lg p-4">
+            <div className="text-red-400 text-sm">Falha ao conectar ao ACE: {String(dashError)}</div>
+            <div className="text-zinc-600 text-xs mt-1">Verifique ACE_GATEWAY_URL e conectividade de rede.</div>
+          </div>
+        )}
       </div>
     );
   }

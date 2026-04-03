@@ -19,10 +19,12 @@ const logger = log.scope("m47_reviewer");
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-/** M47 gateway endpoint (ACE Gateway on vs1). */
-const M47_GATEWAY_URL = "http://161.97.177.38:4000/llm/gemini";
+/** M47 gateway endpoint (ACE Gateway on vs1). Only used when ACE_GATEWAY_URL is set. */
+const M47_GATEWAY_URL = process.env.ACE_GATEWAY_URL
+  ? `${process.env.ACE_GATEWAY_URL}/llm/gemini`
+  : null;
 
-/** Fallback: local bridge. */
+/** Local bridge (Antigravity MCP or localhost bridge). */
 const M47_BRIDGE_URL = "http://localhost:7771/consult";
 
 /** Maximum diff chars sent to M47 (larger diffs are truncated). */
@@ -31,8 +33,8 @@ const MAX_DIFF_CHARS = 8_000;
 /** Maximum context chars. */
 const MAX_CONTEXT_CHARS = 2_000;
 
-/** Request timeout (ms). */
-const M47_TIMEOUT_MS = 120_000;
+/** Request timeout (ms). M47 finding: 15s too short for local Ollama models. */
+const M47_TIMEOUT_MS = 45_000;
 
 /** Retry count on failure. */
 const M47_MAX_RETRIES = 1;
@@ -186,7 +188,7 @@ interface RawM47Response {
  * Sends the review prompt to M47 via HTTP (ACE Gateway → fallback bridge).
  */
 async function queryM47(prompt: string): Promise<string> {
-  const endpoints = [M47_GATEWAY_URL, M47_BRIDGE_URL];
+  const endpoints = [M47_GATEWAY_URL, M47_BRIDGE_URL].filter(Boolean) as string[];
 
   for (const url of endpoints) {
     try {
