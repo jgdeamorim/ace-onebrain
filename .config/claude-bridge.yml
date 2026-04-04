@@ -1,0 +1,18 @@
+# Cloudflare Tunnel Configuration for OneBrain Claude Bridge
+# Project: OneBrain (Sprint 10)
+# Documentation: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+
+tunnel: <tunnel-id>
+credentials-file: /home/webforge/.cloudflared/<tunnel-id>.json
+
+ingress:
+  # Claude OAuth Bridge (vs1/vs2 proxy)
+  - hostname: claude-bridge.yourdomain.com
+    service: http://localhost:4000
+  
+  # OneBrain Debug Bridge (Optional, local only recommended)
+  # - hostname: ob-debug.yourdomain.com
+  #   service: http://localhost:14200
+
+  # Default 404
+  - service: http_status:404

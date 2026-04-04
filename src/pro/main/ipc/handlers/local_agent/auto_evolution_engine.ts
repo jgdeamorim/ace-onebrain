@@ -49,6 +49,7 @@ import {
 } from "./github_manager";
 import { modelRouter, isOAuthModel } from "./model_router";
 import { computeModelCallCost } from "./budget_guard";
+import { getRedisClient } from "../../services/redis_client";
 
 const logger = log.scope("auto_evolution");
 
@@ -290,7 +291,9 @@ export async function runEvolutionCycle(
   }
 
   // Budget gate
-  const budgetGuard = new BudgetGuard(null, settings.dailyBudgetUSD ?? 5);
+  const redisClient = await getRedisClient().catch(() => null);
+  const budgetGuard = new BudgetGuard(redisClient, settings.dailyBudgetUSD ?? 5);
+  await budgetGuard.checkAsync().catch(() => {});
   const budgetStatus = budgetGuard.checkSync();
   if (!budgetStatus.allowed) {
     return { success: false, cycleId, reason: `Budget: ${budgetStatus.reason}`, costUSD: 0 };
@@ -365,7 +368,7 @@ export async function runEvolutionCycle(
   }
 
   // ── 3. ACT ──────────────────────────────────────────────────────────────────
-  const worktreeManager = new WorktreeManager(null);
+  const worktreeManager = new WorktreeManager(redisClient);
   let worktreePath: string;
   try {
     worktreePath = await worktreeManager.createWorktree(appPath, cycleId, abortSignal);
@@ -494,9 +497,9 @@ export async function runEvolutionCycle(
       prUrl = prInfo.url;
 
       // Comment M47 findings if any
-      if (decision.m47Review && decision.m47Review.findings.length > 0) {
-        const comment = formatFindingsAsComment(decision.m47Review.findings);
-        await commentOnPR(appPath, owner, repoName, prInfo.number, comment);
+      if (decision.promote && (decision as any).m47Review?.findings.length > 0) {
+        const comment = formatFindingsAsComment((decision as any).m47Review.findings, cycleId);
+        await commentOnPR(owner, repoName, prInfo.number, comment);
       }
     } catch (err) {
       logger.warn(`auto_evolution [${cycleId}]: PR creation failed (non-fatal):`, err);

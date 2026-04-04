@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type CodeEntity, classifyEntityDomain, type EntityDomain } from "./code_entity_indexer";
 import { INFRA } from "@/lib/infra_urls";
+import { getRedisClient } from "../../services/redis_client";
 
 const logger = log.scope("gap_detector");
 
@@ -217,19 +218,15 @@ function hasTestFile(appPath: string, relFile: string): boolean {
 async function writeGapSnapshot(appPath: string, snapshot: GapSnapshot): Promise<void> {
   const json = JSON.stringify(snapshot);
 
-  // Try Redis via ACE gateway first (port 6379)
+  // Try Redis via managed client
   try {
-    // Use ioredis/redis if available, otherwise write to .brain/
-    const { createClient } = await import("redis");
-    const client = createClient({ url: INFRA.redis.url });
-    await client.connect();
+    const client = await getRedisClient();
     await client.set(REDIS_GAPS_KEY, json);
     await client.set(REDIS_GAPS_STATS_KEY, JSON.stringify(snapshot.stats));
-    await client.disconnect();
     logger.debug("gap_detector: snapshot written to Redis");
     return;
-  } catch {
-    // Redis unavailable — fallback to filesystem
+  } catch (err) {
+    logger.warn("gap_detector: Redis write failed, falling back to fs", err);
   }
 
   // Filesystem fallback: .brain/gaps/snapshot.json
@@ -492,14 +489,11 @@ export async function runGapDetection(appPath: string): Promise<GapSnapshot> {
 export async function readGapSnapshot(appPath: string): Promise<GapSnapshot | null> {
   // Try Redis first
   try {
-    const { createClient } = await import("redis");
-    const client = createClient({ url: INFRA.redis.url });
-    await client.connect();
+    const client = await getRedisClient();
     const json = await client.get(REDIS_GAPS_KEY);
-    await client.disconnect();
     if (json) return JSON.parse(json) as GapSnapshot;
-  } catch {
-    // Redis unavailable
+  } catch (err) {
+    logger.warn("gap_detector: Redis read failed", err);
   }
 
   // Filesystem fallback

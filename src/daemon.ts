@@ -21,6 +21,7 @@ import http from "node:http";
 import { initializeDatabase } from "./db";
 import { readSettings, writeSettings } from "./main/settings";
 import log from "electron-log";
+import { getRedisClient } from "./pro/main/services/redis_client";
 
 // ── electron-log: configure app name before first use (no Electron available) ──
 log.transports.file.setAppName("onebrain-daemon");
@@ -150,6 +151,14 @@ async function main() {
   } catch (err) {
     logger.error("Database init failed:", err);
     process.exit(1);
+  }
+
+  // 1.1 Initialize Redis
+  try {
+    await getRedisClient();
+    logger.info("Redis client initialized");
+  } catch (err) {
+    logger.warn("Redis initialization failed (non-fatal):", err);
   }
 
   // 2. Inject API keys from env vars

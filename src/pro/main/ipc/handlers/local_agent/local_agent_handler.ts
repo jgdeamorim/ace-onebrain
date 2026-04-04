@@ -119,6 +119,7 @@ import {
   maybeAppendRetryReplayForRetry,
   maybeCaptureRetryReplayText,
 } from "./local_agent_retry_utils";
+import { getRedisClient } from "../../services/redis_client";
 
 const logger = log.scope("local_agent_handler");
 
@@ -289,7 +290,14 @@ export async function handleLocalAgentStream(
   let trajectory: TrajectoryRecorder | null = null;
 
   // BudgetGuard (ADR-005/M47): synchronous kill switch before every LLM call
-  const budgetGuard = new BudgetGuard(null, settings.dailyBudgetUSD ?? 10);
+  // Use a managed Redis client from the factory
+  const redisClient = await getRedisClient().catch((err) => {
+    logger.warn("BudgetGuard: failed to get Redis client, falling back to local-only mode", err);
+    return null;
+  });
+  const budgetGuard = new BudgetGuard(redisClient, settings.dailyBudgetUSD ?? 10);
+  // Perform initial async check to sync with Redis ledger
+  await budgetGuard.checkAsync().catch((err) => logger.warn("BudgetGuard sync failed:", err));
 
 
   let fullResponse = "";
