@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-04T17:22:21Z",
+  "updated_at": "2026-04-04T18:58:49Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "bc3fbe9",
+      "msg": "fix(bridge): correct OAuth bridge URL + fill IPC stubs"
+    },
+    {
       "hash": "07856db",
       "msg": "feat(sandbox): VS2 simulation runner for skills auto-evolution"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "a31bf50",
       "msg": "feat: trajectory IPC plumbing — event definition + renderer listener"
-    },
-    {
-      "hash": "995e431",
-      "msg": "feat: infrastructure real health checks — infra_status Tauri command"
     }
   ],
   "files_key": {
