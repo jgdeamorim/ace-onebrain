@@ -18,6 +18,7 @@ import { generateText } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { getModelClient } from "@/ipc/utils/get_model_client";
 import { readSettings } from "@/main/settings";
+import { getRedisClient } from "@/pro/main/services/redis_client";
 import { BrainStateMachine } from "./brain_state_machine";
 import { TrajectoryRecorder } from "./trajectory_recorder";
 import { BudgetGuard } from "./budget_guard";
@@ -761,23 +762,37 @@ export class OODAEngine {
 
   /**
    * Acquire merge lock for the given cycle.
+   * Uses Redis SETNX for mutual exclusion.
    *
-   * TODO: implement Redis SETNX ace:ooda:merge:lock when Redis is available.
-   * v1: always returns true (parallel worktrees not yet implemented).
+   * @param cycleId Unique cycle identifier
+   * @param ttlSeconds Lock timeout (default 5 min)
    */
-  private async acquireMergeLock(_cycleId: string): Promise<boolean> {
-    // TODO: Redis SETNX ace:ooda:merge:lock quando Redis disponível
-    // v1: sempre permite (worktrees paralelos não implementados ainda)
-    return true;
+  private async acquireMergeLock(
+    cycleId: string,
+    ttlSeconds = 300,
+  ): Promise<boolean> {
+    const redis = await getRedisClient();
+    if (!redis) return true; // graceful: sem Redis, permite (fallback atual)
+
+    const key = "ace:ooda:merge-lock";
+    // NX: true means "SET if Not eXists"
+    const result = await redis.set(key, cycleId, { NX: true, EX: ttlSeconds });
+    return result === "OK";
   }
 
   /**
    * Release merge lock for the given cycle.
-   *
-   * TODO: Redis DEL ace:ooda:merge:lock
+   * Only releases if this cycle is the current holder.
    */
-  private async releaseMergeLock(_cycleId: string): Promise<void> {
-    // TODO: Redis DEL ace:ooda:merge:lock
+  private async releaseMergeLock(cycleId: string): Promise<void> {
+    const redis = await getRedisClient();
+    if (!redis) return;
+
+    const key = "ace:ooda:merge-lock";
+    const holder = await redis.get(key);
+    if (holder === cycleId) {
+      await redis.del(key);
+    }
   }
 
   /**
