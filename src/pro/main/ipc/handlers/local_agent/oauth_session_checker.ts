@@ -10,8 +10,9 @@
  *      returns gpt-4.1-mini (NOT paid Sonnet) for all OAuth orchestrator slots.
  *   3. On recovery → modelRouter.setOAuthSessionValid(true) → OAuth resumes.
  *
- * The bridge URL (172.18.0.1:3099) is the Claude CLI OAuth bridge on vs1.
- * It accepts OpenAI-compatible /v1/models as a health probe — lightweight GET.
+ * The bridge URL defaults to 127.0.0.1:3099 (Tauri runs on host, not Docker).
+ * Configurable via CLAUDE_BRIDGE_URL env var.
+ * It accepts /health as a health probe — lightweight GET.
  */
 
 import log from "electron-log";
@@ -19,9 +20,10 @@ import { modelRouter } from "./model_router";
 
 const logger = log.scope("oauth_session_checker");
 
-const OAUTH_BRIDGE_HOST = "172.18.0.1";
-const OAUTH_BRIDGE_PORT = 3099;
-const HEALTH_PROBE_PATH = "/v1/models"; // OpenAI-compatible endpoint — returns 200 if alive
+const BRIDGE_URL = new URL(process.env.CLAUDE_BRIDGE_URL || "http://127.0.0.1:3099");
+const OAUTH_BRIDGE_HOST = BRIDGE_URL.hostname;
+const OAUTH_BRIDGE_PORT = parseInt(BRIDGE_URL.port || "3099", 10);
+const HEALTH_PROBE_PATH = "/health";
 const HEALTH_CHECK_INTERVAL_MS = 5 * 60_000; // 5 minutes
 const PROBE_TIMEOUT_MS = 4_000;
 

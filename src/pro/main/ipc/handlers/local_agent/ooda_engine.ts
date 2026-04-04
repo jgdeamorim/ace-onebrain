@@ -413,15 +413,16 @@ export class OODAEngine {
     const orchestratorModel = modelRouter.getModelForRole("orchestrator");
 
     // OAuth bridge routing: if provider="claude-oauth", create OpenAI-compatible client
-    // pointing to the CLI bridge at 172.18.0.1:3099 — free Sonnet via OAuth session.
-    // Otherwise, use the standard getModelClient path (OpenAI / Anthropic API).
+    // pointing to the CLI bridge — free Sonnet via OAuth session.
+    // Uses CLAUDE_BRIDGE_URL env or defaults to localhost:3099 (Tauri runs on host, not Docker).
+    const BRIDGE_URL = process.env.CLAUDE_BRIDGE_URL || "http://127.0.0.1:3099";
     type ModelClient = { model: ReturnType<ReturnType<typeof createOpenAICompatible>>; builtinProviderId?: string };
     let modelClient: ModelClient;
 
     if (isOAuthModel(orchestratorModel)) {
       const bridge = createOpenAICompatible({
         name: "claude-oauth-bridge",
-        baseURL: "http://172.18.0.1:3099/v1",
+        baseURL: `${BRIDGE_URL}/v1`,
       });
       modelClient = {
         model: bridge(orchestratorModel.name),

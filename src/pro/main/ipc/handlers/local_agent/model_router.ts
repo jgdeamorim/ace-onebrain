@@ -81,7 +81,7 @@ interface TierModelMap {
  * NORMAL tier — high volume, ultra-low cost.
  * 400 cycles/day. Target: < $0.001 per call.
  *
- * Orchestrator uses claude-oauth (FREE via CLI bridge at 172.18.0.1:3099).
+ * Orchestrator uses claude-oauth (FREE via CLI bridge at 127.0.0.1:3099).
  * When provider === "claude-oauth", callers MUST route through the OAuth bridge,
  * not the Anthropic API. See isOAuthModel() helper below.
  */
@@ -218,7 +218,7 @@ const DEFAULT_TIER_PER_ROLE: Record<ModelRole, ModelTier> = {
 
 /**
  * Returns true if the model should be routed through the Claude OAuth CLI bridge
- * (172.18.0.1:3099) rather than the Anthropic API.
+ * (127.0.0.1:3099) rather than the Anthropic API.
  *
  * OAuth bridge = FREE (uses Claude.ai session). Callers must NOT send provider API key.
  */

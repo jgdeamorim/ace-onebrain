@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-04T16:47:28Z",
+  "updated_at": "2026-04-04T17:22:21Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "07856db",
+      "msg": "feat(sandbox): VS2 simulation runner for skills auto-evolution"
+    },
+    {
       "hash": "924b2a5",
       "msg": "feat(p0): OODA merge-lock SETNX + pattern cache service"
     },
@@ -154,10 +158,6 @@
     {
       "hash": "995e431",
       "msg": "feat: infrastructure real health checks — infra_status Tauri command"
-    },
-    {
-      "hash": "4484937",
-      "msg": "chore: sync antigravity state + mission after governance session"
     }
   ],
   "files_key": {

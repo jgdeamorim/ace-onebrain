@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { CLOUD_PROVIDERS } from "../shared/language_model_constants";
+import { CLOUD_PROVIDERS, MODEL_OPTIONS } from "../shared/language_model_constants";
 
 // =============================================================================
 // Tauri Migration — Stub Layer
@@ -41,15 +41,47 @@ const STUB_RESPONSES: Record<string, unknown> = {
     ...p,
     type: "cloud",
   })),
-  "get-language-models": [],
-  "get-language-models-by-providers": [],
+  "get-language-models": Object.entries(MODEL_OPTIONS).flatMap(([providerId, models]) =>
+    models.map((m) => ({
+      apiName: m.name,
+      displayName: m.displayName,
+      description: m.description,
+      tag: m.tag,
+      tagColor: m.tagColor,
+      maxOutputTokens: m.maxOutputTokens,
+      contextWindow: m.contextWindow,
+      temperature: m.temperature,
+      dollarSigns: m.dollarSigns,
+      type: "cloud",
+    })),
+  ),
+  "get-language-models-by-providers": Object.fromEntries(
+    Object.entries(MODEL_OPTIONS).map(([providerId, models]) => [
+      providerId,
+      models.map((m) => ({
+        apiName: m.name,
+        displayName: m.displayName,
+        description: m.description,
+        tag: m.tag,
+        maxOutputTokens: m.maxOutputTokens,
+        contextWindow: m.contextWindow,
+        type: "cloud",
+      })),
+    ]),
+  ),
   "get-custom-themes": [],
   "get-templates": [],
   "get-themes": [],
   "list-versions": [],
   "get-chats": [],
   "prompts:list": [],
-  "mcp:list-servers": [],
+  "mcp:list-servers": [
+    { id: 1, name: "ace-memory", transport: "stdio", command: "python3", args: ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-memory.py"], envJson: null, headersJson: null, url: null, enabled: true, createdAt: new Date() },
+    { id: 2, name: "ace-mongodb", transport: "stdio", command: "python3", args: ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-mongodb.py"], envJson: { MONGO_DEFAULT_INSTANCE: "onebrain" }, headersJson: null, url: null, enabled: true, createdAt: new Date() },
+    { id: 3, name: "ace-redis", transport: "stdio", command: "python3", args: ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-redis.py"], envJson: null, headersJson: null, url: null, enabled: true, createdAt: new Date() },
+    { id: 4, name: "qdrant-ace", transport: "stdio", command: "python3", args: ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-qdrant-ace.py"], envJson: { QDRANT_URL: "http://127.0.0.1:6333", COLLECTION_NAME: "onebrain_code_entities" }, headersJson: null, url: null, enabled: true, createdAt: new Date() },
+    { id: 5, name: "qdrant-antigravity", transport: "stdio", command: "python3", args: ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-qdrant-ace.py"], envJson: { QDRANT_URL: "http://127.0.0.1:6333", COLLECTION_NAME: "antigravity_docs" }, headersJson: null, url: null, enabled: true, createdAt: new Date() },
+  ],
   "mcp:list-tools": [],
   "mcp:get-tool-consents": [],
   "get-network-status": { online: true },
