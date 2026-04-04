@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T23:13:14Z",
+  "updated_at": "2026-04-04T10:29:54Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -100,6 +100,10 @@
   ],
   "recent_commits": [
     {
+      "hash": "33c5c09",
+      "msg": "feat(core): restore provider cards + OODA orient expansion"
+    },
+    {
       "hash": "205c3cb",
       "msg": "feat(sis): block D - Skills Dashboard UI + /skills route"
     },
@@ -138,22 +142,6 @@
     {
       "hash": "4484937",
       "msg": "chore: sync antigravity state + mission after governance session"
-    },
-    {
-      "hash": "a1e9bf8",
-      "msg": "refactor(governance): Antigravity M47 polish — validation, toast, threshold"
-    },
-    {
-      "hash": "4755653",
-      "msg": "fix(governance): M47 review fixes — confidence 0.82→target 0.90+"
-    },
-    {
-      "hash": "8805e18",
-      "msg": "feat: fase 5 — governance engine + policies tab + ACE live data"
-    },
-    {
-      "hash": "7a21df2",
-      "msg": "feat: fase 4.3 — @Mention dropdown with ContextScope"
     }
   ],
   "files_key": {
@@ -210,7 +198,7 @@
   },
   "updated_by": "ace-antigravity-profile-sync (Claude hook)",
   "current_branch": "main",
-  "last_commit_hash": "4291dd0",
+  "last_commit_hash": "205c3cb",
   "checklist": {
     "phases": {
       "0": {

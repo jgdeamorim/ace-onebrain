@@ -2,9 +2,9 @@
  * ModelRouter — ADR-006 OODA Multi-Model Orchestration (M47 conf=0.91 revision)
  *
  * Three-tier model selection based on task complexity:
- *   NORMAL  — high volume, ultra-low cost (80% of cycles, ~$0.19/day for 400 cycles)
- *   MEDIUM  — balanced reasoning+code (15% of cycles, ~$0.86/day for 75 cycles)
- *   EXPERT  — premium quality (5% of cycles, ~$1.26/day for 25 cycles)
+ *   NORMAL  — high volume, ultra-low cost (80% of cycles, ~$0.07/day for 400 cycles)
+ *   MEDIUM  — balanced reasoning+code (15% of cycles, ~$0.65/day for 75 cycles)
+ *   EXPERT  — premium quality (5% of cycles, ~$0.01/day for 25 cycles)
  *
  * Provider strategy (scalable to 50+ projects):
  *   claude-oauth (:3099)  → orchestrator ALL tiers (ZERO per-token cost via CLI bridge)
@@ -66,8 +66,8 @@ export const ORCHESTRATOR_FALLBACK_SYSTEM_NOTE =
  *   claude-oauth (bridge) $0.00           — orchestrator ALL tiers (CLI bridge :3099)
  *
  * Daily cost at 500 cycles (80/15/5 split):
- *   NORMAL: $0.19 | MEDIUM: $0.86 | EXPERT: $1.26 | TOTAL: $2.31
- *   Budget headroom: $2.69 (53.8% below $5/day limit)
+ *   NORMAL: $0.07 | MEDIUM: $0.65 | EXPERT: $0.01 | TOTAL: $0.73
+ *   Budget headroom: $4.27 (85.4% below $5/day limit)
  */
 
 // ─── Tier definitions ────────────────────────────────────────────────────────
@@ -99,8 +99,8 @@ const NORMAL_TIER: Record<ModelRole, TierModelMap> = {
     fallback: { name: "gpt-4.1-mini", provider: "openai" },
   },
   validator: {
-    // nano sufficient for structural/syntax validation
-    primary: { name: "gpt-4.1-nano", provider: "openai" },
+    // haiku via bridge: FREE, better reasoning than nano for validation
+    primary: { name: "claude-haiku-4-5-20251001", provider: "claude-oauth" },
     // claude-haiku-3 batch for cost-sensitive validation ($0.125/$0.625 per 1M batch)
     fallback: { name: "claude-haiku-3", provider: "anthropic" },
   },
@@ -139,8 +139,8 @@ const MEDIUM_TIER: Record<ModelRole, TierModelMap> = {
     fallback: { name: "gpt-4.1-mini", provider: "openai" },
   },
   validator: {
-    // gpt-4.1-mini sufficient for MEDIUM validation ($0.40/$1.60 per 1M)
-    primary: { name: "gpt-4.1-mini", provider: "openai" },
+    // haiku via bridge: FREE, same bridge as normal tier
+    primary: { name: "claude-haiku-4-5-20251001", provider: "claude-oauth" },
     // claude-haiku-3.5 for semantic validation ($0.80/$4.00 per 1M)
     fallback: { name: "claude-haiku-3-5", provider: "anthropic" },
   },
@@ -150,8 +150,8 @@ const MEDIUM_TIER: Record<ModelRole, TierModelMap> = {
     fallback: { name: "gpt-4.1-nano", provider: "openai" },
   },
   adversarial: {
-    // Local adversarial at MEDIUM uses mini for speed
-    primary: { name: "gpt-4.1-mini", provider: "openai" },
+    // local adversarial via bridge (FREE)
+    primary: { name: "claude-haiku-4-5-20251001", provider: "claude-oauth" },
     fallback: { name: "claude-haiku-3-5", provider: "anthropic" },
   },
 };
@@ -172,14 +172,14 @@ const EXPERT_TIER: Record<ModelRole, TierModelMap> = {
     fallback: { name: "claude-sonnet-4-6", provider: "anthropic" },
   },
   generator: {
-    // Sonnet 4.6: best quality per $ for complex code generation
-    primary: { name: "claude-sonnet-4-6", provider: "anthropic" },
+    // Sonnet 4.6 via bridge: FREE for expert generator
+    primary: { name: "claude-sonnet-4-6", provider: "claude-oauth" },
     // gpt-4.1 as fallback (not o3 — $8 output overkill for generation)
     fallback: { name: "gpt-4.1", provider: "openai" },
   },
   validator: {
-    // haiku-4.5: cheaper than Sonnet for validation ($1/$5 vs $3/$15 per 1M)
-    primary: { name: "claude-haiku-4-5", provider: "anthropic" },
+    // haiku-4.5 via bridge: FREE
+    primary: { name: "claude-haiku-4-5-20251001", provider: "claude-oauth" },
     // gpt-4.1-mini fallback (NOT o3/codex-mini — spike risk)
     fallback: { name: "gpt-4.1-mini", provider: "openai" },
   },
@@ -189,8 +189,8 @@ const EXPERT_TIER: Record<ModelRole, TierModelMap> = {
     fallback: { name: "gpt-4.1-nano", provider: "openai" },
   },
   adversarial: {
-    // At EXPERT, local adversarial uses Sonnet (M47 full review also runs via PR gate)
-    primary: { name: "claude-sonnet-4-6", provider: "anthropic" },
+    // Sonnet via bridge: FREE expert adversarial review
+    primary: { name: "claude-sonnet-4-6", provider: "claude-oauth" },
     fallback: { name: "gpt-4.1", provider: "openai" },
   },
 };
