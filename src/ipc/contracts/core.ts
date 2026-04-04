@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { CLOUD_PROVIDERS } from "../shared/language_model_constants";
 
 // =============================================================================
 // Tauri Migration — Stub Layer
@@ -34,7 +35,12 @@ const STUB_RESPONSES: Record<string, unknown> = {
   "nodejs-status": { nodeVersion: null, pnpmVersion: null, nodeDownloadUrl: "" },
   "get-user-budget": { used: 0, limit: 999999, remaining: 999999 },
   "free-agent-quota:get-status": { used: 0, limit: 999999 },
-  "get-language-model-providers": [],
+  "get-language-model-providers": Object.entries(CLOUD_PROVIDERS).map(([id, p]) => ({
+    id,
+    name: p.displayName,
+    ...p,
+    type: "cloud",
+  })),
   "get-language-models": [],
   "get-language-models-by-providers": [],
   "get-custom-themes": [],

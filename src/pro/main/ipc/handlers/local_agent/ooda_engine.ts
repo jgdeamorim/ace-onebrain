@@ -70,7 +70,7 @@ const MAX_FILE_CHARS = 2000;
 const MAX_TRAJECTORY_FILES = 3;
 
 /** Maximum tokens allowed in the Orient+Decide LLM response. */
-const MAX_ORIENT_TOKENS = 500;
+const MAX_ORIENT_TOKENS = 2_000;
 
 /** Minimum budget headroom (USD) required before reserving a cycle. */
 const MIN_CYCLE_RESERVE_USD = 0.05;
@@ -518,6 +518,14 @@ export class OODAEngine {
     } = context;
 
     const cycleId = this.createCycleId(chatId, requestId);
+
+    logger.info(`[OODA] Cycle Ignited`, {
+      cycleId,
+      chatId,
+      requestId,
+      appPath,
+      userPrompt: userPrompt?.slice(0, 50) + "...",
+    });
 
     // Abort guard (early)
     if (abortSignal?.aborted) {

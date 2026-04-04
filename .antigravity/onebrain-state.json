@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-03T23:12:53Z",
+  "updated_at": "2026-04-03T23:13:14Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "205c3cb",
+      "msg": "feat(sis): block D - Skills Dashboard UI + /skills route"
+    },
     {
       "hash": "e41b7e1",
       "msg": "fix(sis): block C - extractFilePaths YAML-aware + scoreAct empty baseline"
