@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-04T16:25:18Z",
+  "updated_at": "2026-04-04T16:47:28Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "924b2a5",
+      "msg": "feat(p0): OODA merge-lock SETNX + pattern cache service"
+    },
     {
       "hash": "7173ec7",
       "msg": "feat(infra): Redis client factory + CF tunnel preparation"
