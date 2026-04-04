@@ -30,7 +30,9 @@
     "systemPath": "PATH do sistema:",
     "notFound": "Não encontrado",
     "nodeConfigured": "O Node.js está configurado corretamente e pronto para uso.",
-    "nodeSelectFolder": "Selecione a pasta onde o Node.js está instalado, caso não esteja no PATH do sistema."
+    "nodeSelectFolder": "Selecione a pasta onde o Node.js está instalado, caso não esteja no PATH do sistema.",
+    "applicationsStore": "Loja de Aplicativos",
+    "themeDescription": "Escolha o tema de cores preferido para a interface."
   },
   "workflow": {
     "title": "Configurações de Fluxo de Trabalho",
@@ -40,7 +42,15 @@
     "autoApprove": "Aprovar alterações automaticamente",
     "autoApproveDescription": "Aprova automaticamente as alterações de código e as executa.",
     "autoFixProblems": "Corrigir problemas automaticamente",
-    "autoFixProblemsDescription": "Corrige automaticamente erros de TypeScript."
+    "autoFixProblemsDescription": "Corrige automaticamente erros de TypeScript.",
+    "maxToolCallSteps": "Máximo de Chamadas de Ferramentas",
+    "maxToolCallStepsDescription": "Limite de ferramentas que o agente pode chamar em um único turno.",
+    "contextCompaction": "Compactação de Contexto",
+    "contextCompactionDescription": "Reduz o tamanho do histórico enviado para o modelo para economizar tokens.",
+    "autoExpandPreview": "Expansão de Pré-visualização",
+    "autoExpandPreviewDescription": "Expande a pré-visualização do navegador automaticamente ao atualizar o código.",
+    "systemNotifications": "Notificações do Sistema",
+    "systemNotificationsDescription": "Alerta quando as tarefas do agente terminam enquanto o app está em segundo plano."
   },
   "ai": {
     "title": "Configurações de IA",
@@ -130,7 +140,21 @@
     "noToolsDiscovered": "Nenhuma ferramenta encontrada.",
     "noServersConfigured": "Nenhum servidor configurado ainda.",
     "prefilledServer": "Servidor MCP {{name}} pré-preenchido",
-    "deny": "Negar"
+    "deny": "Negar",
+    "headers": "Headers (HTTP)",
+    "always": "Sempre permitir",
+    "denied": "Negado",
+    "addServerTitle": "Configurar Novo Servidor MCP",
+    "friendlyName": "Nome Amigável",
+    "transportProtocol": "Protocolo de Transporte",
+    "runtimeBinary": "Executável/Runtime",
+    "executionArgs": "Argumentos de Execução",
+    "endpointUrl": "URL do Endpoint",
+    "enabledByDefault": "Ativado por padrão",
+    "createHubServer": "Criar Servidor Hub",
+    "discard": "Descartar",
+    "noServersConnected": "Nenhum Servidor Conectado",
+    "addFirstServer": "Adicione seu primeiro servidor MCP (local ou remoto) para estender as capacidades do ACE."
   },
   "experiments": {
     "title": "Experimentos",
@@ -255,6 +279,66 @@
     "updateProvider": "Atualizar Provedor",
     "failedCreate": "Falha ao criar provedor personalizado"
   },
+  "aceControl": {
+    "title": "Controle ACE",
+    "status": "Status do ACE",
+    "healthScore": "Score de Saúde",
+    "lastSync": "Última Sincronização",
+    "never": "Nunca",
+    "secondsAgo": "{{count}}s atrás",
+    "minutesAgo": "{{count}}m atrás",
+    "online": "ONLINE",
+    "autonomous": "AUTÔNOMO",
+    "reconnecting": "RECONECTANDO",
+    "offline": "OFFLINE",
+    "metrics": "Métricas",
+    "live": "AO VIVO",
+    "stale": "DESATUALIZADO",
+    "actionsPerDay": "Ações/Dia",
+    "errors": "Erros",
+    "errorRate": "Taxa de Erro (1h)",
+    "confidence7d": "Confiança (7d)",
+    "totalUptime": "Uptime Total"
+  },
+  "infrastructure": {
+    "title": "Infraestrutura",
+    "cloudflare": "Cloudflare",
+    "configured": "CONFIGURADO",
+    "accountId": "ID da Conta",
+    "tunnels": "Tunnels",
+    "vpsStatus": "Status do VPS",
+    "loadAvg": "Carga Média",
+    "containers": "Containers",
+    "latency": "Latência",
+    "datastores": "Bancos de Dados",
+    "storage": "Armazenamento",
+    "provider": "Provedor",
+    "defaultBucket": "Bucket Padrão",
+    "endpoint": "Endpoint"
+  },
   "manageBrainPro": "Gerenciar Assinatura OneBrain Pro",
-  "setupBrainPro": "Configurar Assinatura OneBrain Pro"
+  "setupBrainPro": "Configurar Assinatura OneBrain Pro",
+  "categories": {
+    "general": "Geral",
+    "ai_models": "IA e Modelos",
+    "platform": "Plataforma",
+    "integrations": "Integrações",
+    "advanced": "Avançado"
+  },
+  "sections": {
+    "general": "Aparência e Runtime",
+    "ai": "Modelos",
+    "workflow": "Fluxo de Trabalho",
+    "providers": "Provedores",
+    "toolsMcp": "Ferramentas (MCP)",
+    "aceControl": "Controle ACE",
+    "policies": "Políticas",
+    "infrastructure": "Infraestrutura",
+    "opsPanel": "Operações",
+    "integrations": "Ferramentas Dev",
+    "telemetry": "Telemetria",
+    "agentPermissions": "Permissões de Agente",
+    "experiments": "Experimentos",
+    "dangerZone": "Zona de Perigo"
+  }
 }

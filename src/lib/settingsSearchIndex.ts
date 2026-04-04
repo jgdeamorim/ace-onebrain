@@ -1,19 +1,24 @@
 export const SECTION_IDS = {
-  general: "general-settings",
-  workflow: "workflow-settings",
-  ai: "ai-settings",
-  providers: "provider-settings",
-  telemetry: "telemetry",
-  integrations: "integrations",
-  agentPermissions: "agent-permissions",
-  toolsMcp: "tools-mcp",
-  experiments: "experiments",
-  dangerZone: "danger-zone",
+  // GENERAL group
+  general: "general-settings",     // Appearance + Updates + Runtime (top-level section)
+  // AI & MODELS group
+  ai: "ai-settings",               // Models (thinking, turns, compaction)
+  workflow: "workflow-settings",    // Workflow (auto-fix, chat mode, notifications)
+  toolsMcp: "tools-mcp",           // Tools (MCP)
+  providers: "provider-settings",  // Model Providers (API keys)
+  // PLATFORM group
   aceControl: "ace-control",
   policies: "policies",
   infrastructure: "infrastructure",
   opsPanel: "ops-panel",
-  advanced: "advanced-settings",
+  // INTEGRATIONS group
+  integrations: "integrations",    // Dev Tools (GitHub, Vercel, Supabase)
+  telemetry: "telemetry",
+  // ADVANCED group
+  agentPermissions: "agent-permissions",
+  experiments: "experiments",
+  dangerZone: "danger-zone",
+  advanced: "advanced-settings",   // kept as alias for backward compat
 } as const;
 
 export const SETTING_IDS = {
@@ -251,6 +256,46 @@ export const SETTINGS_SEARCH_INDEX: SearchableSettingItem[] = [
     ],
     sectionId: SECTION_IDS.telemetry,
     sectionLabel: "Telemetry",
+  },
+
+  // ACE Control
+  {
+    id: SECTION_IDS.aceControl,
+    label: "ACE Control",
+    description: "Monitor ACE engine status, health score, and autonomous actions",
+    keywords: ["ace", "status", "health", "autonomous", "engine", "control"],
+    sectionId: SECTION_IDS.aceControl,
+    sectionLabel: "ACE Control",
+  },
+
+  // Policies
+  {
+    id: SECTION_IDS.policies,
+    label: "Policies",
+    description: "Configure security policies, confidence thresholds, and intervention rules",
+    keywords: ["policy", "security", "confidence", "threshold", "rules", "intervention"],
+    sectionId: SECTION_IDS.policies,
+    sectionLabel: "Policies",
+  },
+
+  // Infrastructure
+  {
+    id: SECTION_IDS.infrastructure,
+    label: "Infrastructure",
+    description: "Monitor VPS status, Cloudflare tunnels, and datastores",
+    keywords: ["infra", "vps", "cloudflare", "tunnel", "database", "datastore", "storage"],
+    sectionId: SECTION_IDS.infrastructure,
+    sectionLabel: "Infrastructure",
+  },
+
+  // Operations Panel
+  {
+    id: SECTION_IDS.opsPanel,
+    label: "Operations Panel",
+    description: "Real-time view of system operations and resource usage",
+    keywords: ["ops", "operations", "panel", "monitoring", "real-time"],
+    sectionId: SECTION_IDS.opsPanel,
+    sectionLabel: "Operations",
   },
 
   // Integrations

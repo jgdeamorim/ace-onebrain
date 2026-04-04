@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "../contexts/ThemeContext";
+import { useTranslation } from "react-i18next";
 import { ProviderSettingsGrid } from "@/components/ProviderSettings";
 import ConfirmationDialog from "@/components/ConfirmationDialog";
 import { ipc } from "@/ipc/types";
@@ -13,21 +14,10 @@ import { useSettings } from "@/hooks/useSettings";
 import { useAppVersion } from "@/hooks/useAppVersion";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowLeft,
-  Settings2,
-  Zap,
-  Brain,
-  Cpu,
-  Layers,
-  ShieldCheck,
-  Terminal,
-  FlaskConical,
   Activity,
   AlertTriangle,
-  ChevronRight,
   Check,
   X,
-  Clock,
   Shield,
   BarChart3,
   ArrowUpCircle,
@@ -39,15 +29,16 @@ import {
   Box,
   HardDrive,
   Lock,
-  Unlock,
   Eye,
-  Bell,
   GitPullRequest,
   Loader2,
   WifiOff,
   RefreshCw,
+  Settings2,
+  Zap,
+  Terminal,
+  ChevronRight,
 } from "lucide-react";
-import { useRouter } from "@tanstack/react-router";
 import { GitHubIntegration } from "@/components/GitHubIntegration";
 import { VercelIntegration } from "@/components/VercelIntegration";
 import { SupabaseIntegration } from "@/components/SupabaseIntegration";
@@ -82,70 +73,16 @@ import {
 import { evaluateDeadManSwitch } from "@/lib/governanceEngine";
 import { OpsPanel } from "@/components/ops/OpsPanel";
 
-const SIDEBAR_ITEMS = [
-  {
-    id: SECTION_IDS.general,
-    label: "General",
-    description: "Theme, language, zoom, updates, telemetry",
-    icon: Settings2,
-  },
-  {
-    id: SECTION_IDS.ai,
-    label: "IA & Models",
-    description: "AI settings, providers, MCP tools",
-    icon: Brain,
-  },
-  {
-    id: SECTION_IDS.aceControl,
-    label: "ACE Control",
-    description: "SecondBrain status, proposals, metrics",
-    icon: Activity,
-  },
-  {
-    id: SECTION_IDS.policies,
-    label: "Policies",
-    description: "Governance levels, dynamic rules, elevations",
-    icon: Shield,
-  },
-  {
-    id: SECTION_IDS.infrastructure,
-    label: "Infrastructure",
-    description: "CF tunnels, VPS status, datastores",
-    icon: Cpu,
-  },
-  {
-    id: SECTION_IDS.opsPanel,
-    label: "Operations",
-    description: "Run commands, view logs, manage containers",
-    icon: Terminal,
-  },
-  {
-    id: SECTION_IDS.integrations,
-    label: "Dev Tools",
-    description: "GitHub, Vercel, Supabase integrations",
-    icon: Layers,
-  },
-  {
-    id: SECTION_IDS.advanced,
-    label: "Advanced",
-    description: "Agent permissions, experiments, danger zone",
-    icon: ShieldCheck,
-  },
-];
-
 export default function SettingsPage() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const appVersion = useAppVersion();
   const { settings, updateSettings } = useSettings();
-  const router = useRouter();
-  const [activeTab, setActiveTab] = useAtom(activeSettingsSectionAtom);
+  const [, setActiveTab] = useAtom(activeSettingsSectionAtom);
 
   useEffect(() => {
-    if (!activeTab) {
-      setActiveTab(SECTION_IDS.general);
-    }
-  }, [activeTab, setActiveTab]);
+    setActiveTab(SECTION_IDS.general);
+  }, [setActiveTab]);
 
   const handleResetEverything = async () => {
     setIsResetting(true);
@@ -163,153 +100,61 @@ export default function SettingsPage() {
     }
   };
 
-  const scrollToSection = (id: string) => {
-    setActiveTab(id);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
-      {/* Sidebar Navigation */}
-      <aside className="w-72 border-r border-border bg-card/30 backdrop-blur-xl flex flex-col pt-6">
-        <div className="px-6 mb-8 flex items-center justify-between">
-          <h1 className="text-xl font-bold bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
-            Settings
-          </h1>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => router.history.back()}
-            className="h-8 w-8 hover:bg-accent/50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 space-y-1 custom-scrollbar pb-6">
-          {SIDEBAR_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-
-            return (
-              <button
-                key={item.id}
-                onClick={() => scrollToSection(item.id)}
-                className={cn(
-                  "w-full group rounded-lg px-3 py-2.5 transition-all duration-200 flex items-start gap-3 text-left",
-                  isActive
-                    ? "bg-primary/10 text-primary border border-primary/20 shadow-[0_0_15px_rgba(var(--primary-rgb),0.1)]"
-                    : "text-muted-foreground hover:bg-accent/40 hover:text-foreground border border-transparent",
-                  item.isDanger && !isActive && "hover:text-red-500 hover:bg-red-500/5"
-                )}
-              >
-                <div
-                  className={cn(
-                    "mt-0.5 p-1.5 rounded-md transition-colors",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-accent/50 text-muted-foreground group-hover:text-foreground"
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium leading-none mb-1 flex items-center justify-between">
-                    {item.label}
-                    {isActive && <ChevronRight className="h-3 w-3 opacity-50" />}
-                  </div>
-                  <div className="text-[11px] leading-tight text-muted-foreground/70 truncate group-hover:text-muted-foreground transition-colors">
-                    {item.description}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-border bg-card/20 text-[10px] text-muted-foreground/60 flex justify-between items-center">
-          <span>v{appVersion || "0.0.0"}</span>
-          <span className="font-mono opacity-50">{settings?.telemetryUserId?.slice(0, 8) || "anon"}</span>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto custom-scrollbar bg-background/50 relative">
+    <div className="h-full bg-background overflow-hidden">
+      {/* Main Content — full-width, no internal sidebar */}
+      <main className="h-full overflow-y-auto custom-scrollbar bg-background/50">
         <div className="max-w-4xl mx-auto px-8 py-12 space-y-10 pb-32">
           {/* 1. General */}
           <section id={SECTION_IDS.general}>
             <div className="mb-6">
               <h2 className="text-2xl font-semibold mb-1">General</h2>
-              <p className="text-sm text-muted-foreground">Theme, language, zoom, updates, and telemetry.</p>
+              <p className="text-sm text-muted-foreground">Appearance, zoom, and system runtime settings.</p>
             </div>
             <div className="space-y-10">
               <GeneralSettings appVersion={appVersion} />
-              
-              <div id={SECTION_IDS.telemetry}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Telemetry</h3>
-                  <p className="text-sm text-muted-foreground">Anonymous usage data to help us improve.</p>
-                </div>
-                <div className="bg-card/50 border border-border rounded-xl p-6">
-                  <div id={SETTING_IDS.telemetry} className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label className="text-base font-medium">Anonymous Usage Data</Label>
-                        <p className="text-sm text-muted-foreground">Record telemetry to help identify bugs and improve performance.</p>
-                      </div>
-                      <TelemetrySwitch />
-                    </div>
-                    <div className="mt-4 pt-4 border-t border-border/30 flex items-center gap-2 text-xs text-muted-foreground/60">
-                       <span className="font-medium">Installation ID:</span>
-                       <code className="bg-accent/30 px-2 py-0.5 rounded font-mono">{settings?.telemetryUserId || "n/a"}</code>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </section>
 
-          {/* 2. IA & Models */}
+          {/* 2. AI & MODELS */}
           <section id={SECTION_IDS.ai}>
             <div className="mb-6 pt-6 border-t border-border/50">
-              <h2 className="text-2xl font-semibold mb-1">IA & Models</h2>
-              <p className="text-sm text-muted-foreground">Configure thinking limits, automation, providers, and MCP tools.</p>
+              <h2 className="text-2xl font-semibold mb-1">AI & Models</h2>
+              <p className="text-sm text-muted-foreground">Configure thinking limits, automation, and chat behavior.</p>
             </div>
             <div className="space-y-10">
-              <div id={SECTION_IDS.ai}>
-                <AISettings />
-              </div>
+              <AISettings />
+            </div>
+          </section>
 
-              <div id={SECTION_IDS.workflow}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Workflow</h3>
-                  <p className="text-sm text-muted-foreground">Automation levels and system behavior.</p>
-                </div>
-                <WorkflowSettings />
-              </div>
+          {/* 3. Workflow */}
+          <section id={SECTION_IDS.workflow}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Workflow</h2>
+              <p className="text-sm text-muted-foreground">Automation levels and system behavior.</p>
+            </div>
+            <WorkflowSettings />
+          </section>
 
-              <div id={SECTION_IDS.providers}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Model Providers</h3>
-                  <p className="text-sm text-muted-foreground">API keys and credentials for AI providers.</p>
-                </div>
-                <div className="bg-card/50 border border-border rounded-2xl p-1 overflow-hidden">
-                  <ProviderSettingsGrid />
-                </div>
-              </div>
+          {/* 4. Model Providers */}
+          <section id={SECTION_IDS.providers}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Model Providers</h2>
+              <p className="text-sm text-muted-foreground">API keys and credentials for AI providers.</p>
+            </div>
+            <div className="bg-card/50 border border-border rounded-2xl p-1 overflow-hidden">
+              <ProviderSettingsGrid />
+            </div>
+          </section>
 
-              <div id={SECTION_IDS.toolsMcp}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Tools (MCP)</h3>
-                  <p className="text-sm text-muted-foreground">Extend capabilities via Model Context Protocol servers.</p>
-                </div>
-                <div className="bg-card/50 border border-border rounded-xl p-6">
-                  <ToolsMcpSettings />
-                </div>
-              </div>
+          {/* 5. Tools (MCP) */}
+          <section id={SECTION_IDS.toolsMcp}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Tools (MCP)</h2>
+              <p className="text-sm text-muted-foreground">Extend capabilities via Model Context Protocol servers.</p>
+            </div>
+            <div className="bg-card/50 border border-border rounded-xl p-6">
+              <ToolsMcpSettings />
             </div>
           </section>
 
@@ -349,10 +194,10 @@ export default function SettingsPage() {
             <OpsPanel />
           </section>
 
-          {/* 6. Dev Tools */}
+          {/* 6. Integrations */}
           <section id={SECTION_IDS.integrations}>
             <div className="mb-6 pt-6 border-t border-border/50">
-              <h2 className="text-2xl font-semibold mb-1">Dev Tools</h2>
+              <h2 className="text-2xl font-semibold mb-1">Integrations</h2>
               <p className="text-sm text-muted-foreground">GitHub, Vercel, and Supabase integrations.</p>
             </div>
             <div className="bg-card/50 border border-border rounded-xl p-6 space-y-6">
@@ -362,102 +207,119 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 6. Advanced */}
-          <section id={SECTION_IDS.advanced}>
+          {/* 7. Telemetry */}
+          <section id={SECTION_IDS.telemetry}>
             <div className="mb-6 pt-6 border-t border-border/50">
-              <h2 className="text-2xl font-semibold mb-1 text-primary">Advanced</h2>
-              <p className="text-sm text-muted-foreground">Agent permissions, experimental features, and danger zone.</p>
+              <h2 className="text-2xl font-semibold mb-1">Telemetry</h2>
+              <p className="text-sm text-muted-foreground">Anonymous usage data to help us improve.</p>
             </div>
-            <div className="space-y-10">
-              <div id={SECTION_IDS.agentPermissions}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Agent Permissions</h3>
-                  <p className="text-sm text-muted-foreground">Granular control over agent tool usage.</p>
+            <div className="bg-card/50 border border-border rounded-xl p-6">
+              <div id={SETTING_IDS.telemetry} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label className="text-base font-medium">Anonymous Usage Data</Label>
+                    <p className="text-sm text-muted-foreground">Record telemetry to help identify bugs and improve performance.</p>
+                  </div>
+                  <TelemetrySwitch />
                 </div>
-                <div className="bg-card/50 border border-border rounded-xl p-6">
-                  <AgentToolsSettings />
+                <div className="mt-4 pt-4 border-t border-border/30 flex items-center gap-2 text-xs text-muted-foreground/60">
+                   <span className="font-medium">Installation ID:</span>
+                   <code className="bg-accent/30 px-2 py-0.5 rounded font-mono">{settings?.telemetryUserId || "n/a"}</code>
                 </div>
               </div>
+            </div>
+          </section>
 
-              <div id={SECTION_IDS.experiments}>
-                <div className="mb-4 pt-6 border-t border-border/50">
-                  <h3 className="text-lg font-medium mb-1">Experiments</h3>
-                  <p className="text-sm text-muted-foreground">Experimental features that might be unstable.</p>
-                </div>
-                <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
-                  {/* Internal sections kept with their IDs for search */}
-                  <div id={SETTING_IDS.nativeGit} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="enable-native-git" className="text-base font-medium leading-none">Enable Native Git</Label>
-                        <p className="text-sm text-muted-foreground mt-1.5">
-                          Faster performance without needing external Git installation.
-                        </p>
-                      </div>
-                      <Switch
-                        id="enable-native-git"
-                        checked={!!settings?.enableNativeGit}
-                        onCheckedChange={(checked) => updateSettings({ enableNativeGit: checked })}
-                      />
-                    </div>
-                  </div>
+          {/* 8. Agent Permissions */}
+          <section id={SECTION_IDS.agentPermissions}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Agent Permissions</h2>
+              <p className="text-sm text-muted-foreground">Granular control over agent tool usage.</p>
+            </div>
+            <div className="bg-card/50 border border-border rounded-xl p-6">
+              <AgentToolsSettings />
+            </div>
+          </section>
 
-                  <div id={SETTING_IDS.enableMcpServersForBuildMode} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <div>
-                       <Label htmlFor="enable-mcp-servers-for-build-mode" className="text-base font-medium leading-none">Enable MCP in Build Mode</Label>
-                        <p className="text-sm text-muted-foreground mt-1.5">
-                          Allow MCP servers to be used when specifically in Build mode.
-                        </p>
-                      </div>
-                      <Switch
-                        id="enable-mcp-servers-for-build-mode"
-                        checked={!!settings?.enableMcpServersForBuildMode}
-                        onCheckedChange={(checked) => updateSettings({ enableMcpServersForBuildMode: checked })}
-                      />
-                    </div>
-                  </div>
-
-                  <div id={SETTING_IDS.enableSelectAppFromHomeChatInput} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="enable-select-app-from-home-chat-input" className="text-base font-medium leading-none">Contextual App Selection</Label>
-                        <p className="text-sm text-muted-foreground mt-1.5">
-                          Show app selector in home chat input to reference existing apps.
-                        </p>
-                      </div>
-                      <Switch
-                        id="enable-select-app-from-home-chat-input"
-                        checked={!!settings?.enableSelectAppFromHomeChatInput}
-                        onCheckedChange={(checked) => updateSettings({ enableSelectAppFromHomeChatInput: checked })}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div id={SECTION_IDS.dangerZone}>
-                <div className="mb-4 pt-6 border-t border-red-500/20">
-                  <h3 className="text-lg font-medium mb-1 text-red-500">Danger Zone</h3>
-                  <p className="text-sm text-muted-foreground">Destructive actions that cannot be undone.</p>
-                </div>
-                <div className="bg-red-500/5 border border-red-500/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                  <div className="space-y-1">
-                    <h4 className="text-base font-medium text-red-400">Reset Everything</h4>
-                    <p className="text-sm text-red-400/60 max-w-md">
-                       Delete all apps, chats, and customized settings. Ensure you have backups if needed.
+          {/* 9. Experiments */}
+          <section id={SECTION_IDS.experiments}>
+            <div className="mb-6 pt-6 border-t border-border/50">
+              <h2 className="text-2xl font-semibold mb-1">Experiments</h2>
+              <p className="text-sm text-muted-foreground">Experimental features that might be unstable.</p>
+            </div>
+            <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
+              {/* Internal sections kept with their IDs for search */}
+              <div id={SETTING_IDS.nativeGit} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="enable-native-git" className="text-base font-medium leading-none">Enable Native Git</Label>
+                    <p className="text-sm text-muted-foreground mt-1.5">
+                      Faster performance without needing external Git installation.
                     </p>
                   </div>
-                  <Button
-                    variant="destructive"
-                    onClick={() => setIsResetDialogOpen(true)}
-                    disabled={isResetting}
-                    className="shadow-lg shadow-red-500/20"
-                  >
-                    {isResetting ? "Resetting..." : "Reset All Data"}
-                  </Button>
+                  <Switch
+                    id="enable-native-git"
+                    checked={!!settings?.enableNativeGit}
+                    onCheckedChange={(checked) => updateSettings({ enableNativeGit: checked })}
+                  />
                 </div>
               </div>
+
+              <div id={SETTING_IDS.enableMcpServersForBuildMode} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="enable-mcp-servers-for-build-mode" className="text-base font-medium leading-none">Enable MCP in Build Mode</Label>
+                    <p className="text-sm text-muted-foreground mt-1.5">
+                      Allow MCP servers to be used when specifically in Build mode.
+                    </p>
+                  </div>
+                  <Switch
+                    id="enable-mcp-servers-for-build-mode"
+                    checked={!!settings?.enableMcpServersForBuildMode}
+                    onCheckedChange={(checked) => updateSettings({ enableMcpServersForBuildMode: checked })}
+                  />
+                </div>
+              </div>
+
+              <div id={SETTING_IDS.enableSelectAppFromHomeChatInput} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="enable-select-app-from-home-chat-input" className="text-base font-medium leading-none">Contextual App Selection</Label>
+                    <p className="text-sm text-muted-foreground mt-1.5">
+                      Show app selector in home chat input to reference existing apps.
+                    </p>
+                  </div>
+                  <Switch
+                    id="enable-select-app-from-home-chat-input"
+                    checked={!!settings?.enableSelectAppFromHomeChatInput}
+                    onCheckedChange={(checked) => updateSettings({ enableSelectAppFromHomeChatInput: checked })}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 10. Danger Zone */}
+          <section id={SECTION_IDS.dangerZone}>
+            <div className="mb-6 pt-6 border-t border-red-500/20">
+              <h2 className="text-2xl font-semibold mb-1 text-red-500">Danger Zone</h2>
+              <p className="text-sm text-muted-foreground">Destructive actions that cannot be undone.</p>
+            </div>
+            <div className="bg-red-500/5 border border-red-500/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-1">
+                <h4 className="text-base font-medium text-red-400">Reset Everything</h4>
+                <p className="text-sm text-red-400/60 max-w-md">
+                   Delete all apps, chats, and customized settings. Ensure you have backups if needed.
+                </p>
+              </div>
+              <Button
+                variant="destructive"
+                onClick={() => setIsResetDialogOpen(true)}
+                disabled={isResetting}
+                className="shadow-lg shadow-red-500/20"
+              >
+                {isResetting ? "Resetting..." : "Reset All Data"}
+              </Button>
             </div>
           </section>
         </div>
@@ -477,15 +339,17 @@ export default function SettingsPage() {
   );
 }
 
+
 export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
   const { theme, setTheme } = useTheme();
+  const { t } = useTranslation("settings");
 
   return (
     <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
       <div id={SETTING_IDS.theme} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Appearance</Label>
-          <p className="text-sm text-muted-foreground">Choose your preferred application theme.</p>
+          <Label className="text-base font-medium leading-none">{t("general.theme")}</Label>
+          <p className="text-sm text-muted-foreground">{t("general.themeDescription")}</p>
         </div>
         <div className="bg-accent/50 p-1 rounded-lg flex items-center border border-border/50">
           {(["system", "light", "dark"] as const).map((option) => (
@@ -507,8 +371,8 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Language</Label>
-          <p className="text-sm text-muted-foreground">Select the display language for the interface.</p>
+          <Label className="text-base font-medium leading-none">{t("general.language")}</Label>
+          <p className="text-sm text-muted-foreground">{t("general.languageDescription")}</p>
         </div>
         <div className="min-w-[160px]">
           <LanguageSelector />
@@ -517,8 +381,8 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
 
       <div id={SETTING_IDS.zoom} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Interface Zoom</Label>
-          <p className="text-sm text-muted-foreground">Adjust the scale of the application UI.</p>
+          <Label className="text-base font-medium leading-none">{t("general.zoom")}</Label>
+          <p className="text-sm text-muted-foreground">{t("general.zoomDescription")}</p>
         </div>
         <div className="min-w-[160px]">
           <ZoomSelector />
@@ -527,30 +391,30 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
 
       <div id={SETTING_IDS.autoUpdate} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Automatic Updates</Label>
-          <p className="text-sm text-muted-foreground">Keep OneBrain updated with the latest features.</p>
+          <Label className="text-base font-medium leading-none">{t("general.autoUpdate")}</Label>
+          <p className="text-sm text-muted-foreground">{t("general.autoUpdateDescription")}</p>
         </div>
         <AutoUpdateSwitch />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-4 border-t border-border/30">
         <div id={SETTING_IDS.releaseChannel} className="space-y-3">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Release Channel</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("general.releaseChannel")}</Label>
           <ReleaseChannelSelector />
         </div>
         <div id={SETTING_IDS.runtimeMode} className="space-y-3">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Runtime Engine</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("general.runtimeMode")}</Label>
           <RuntimeModeSelector />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 pt-4 border-t border-border/30">
         <div id={SETTING_IDS.nodePath} className="space-y-3 font-mono">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Node.js Binary Path</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("general.nodePath")}</Label>
           <NodePathSelector />
         </div>
         <div id={SETTING_IDS.customAppsFolder} className="space-y-3 font-mono">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Applications Store</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("general.applicationsStore")}</Label>
           <CustomAppsFolderSelector />
         </div>
       </div>
@@ -559,12 +423,13 @@ export function GeneralSettings({ appVersion }: { appVersion: string | null }) {
 }
 
 export function WorkflowSettings() {
+  const { t } = useTranslation("settings");
   return (
     <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
       <div id={SETTING_IDS.defaultChatMode} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Default Operation Mode</Label>
-          <p className="text-sm text-muted-foreground">Preferred mode for starting new conversations.</p>
+          <Label className="text-base font-medium leading-none">{t("workflow.defaultChatMode")}</Label>
+          <p className="text-sm text-muted-foreground">{t("workflow.defaultChatModeDescription")}</p>
         </div>
         <div className="min-w-[160px]">
           <DefaultChatModeSelector />
@@ -573,32 +438,32 @@ export function WorkflowSettings() {
 
       <div id={SETTING_IDS.autoApprove} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Instant Modification</Label>
-          <p className="text-sm text-muted-foreground">Automatically approve and run code changes (use with caution).</p>
+          <Label className="text-base font-medium leading-none">{t("workflow.autoApprove")}</Label>
+          <p className="text-sm text-muted-foreground">{t("workflow.autoApproveDescription")}</p>
         </div>
         <AutoApproveSwitch showToast={false} />
       </div>
 
       <div id={SETTING_IDS.autoFix} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Auto-Fix Logic Errors</Label>
-          <p className="text-sm text-muted-foreground">Enable AI to automatically attempt fixing lint and TS errors.</p>
+          <Label className="text-base font-medium leading-none">{t("workflow.autoFixProblems")}</Label>
+          <p className="text-sm text-muted-foreground">{t("workflow.autoFixProblemsDescription")}</p>
         </div>
         <AutoFixProblemsSwitch />
       </div>
 
       <div id={SETTING_IDS.autoExpandPreview} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Live Preview Pop-out</Label>
-          <p className="text-sm text-muted-foreground">Expand the browser preview automatically on code update.</p>
+          <Label className="text-base font-medium leading-none">{t("workflow.autoExpandPreview")}</Label>
+          <p className="text-sm text-muted-foreground">{t("workflow.autoExpandPreviewDescription")}</p>
         </div>
         <AutoExpandPreviewSwitch />
       </div>
 
       <div id={SETTING_IDS.chatEventNotification} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">System Notifications</Label>
-          <p className="text-sm text-muted-foreground">Alert when agent tasks complete while app is in background.</p>
+          <Label className="text-base font-medium leading-none">{t("workflow.systemNotifications")}</Label>
+          <p className="text-sm text-muted-foreground">{t("workflow.systemNotificationsDescription")}</p>
         </div>
         <ChatEventNotificationSwitch />
       </div>
@@ -607,32 +472,33 @@ export function WorkflowSettings() {
 }
 
 export function AISettings() {
+  const { t } = useTranslation("settings");
   return (
     <div className="bg-card/50 border border-border rounded-xl p-6 space-y-8">
       <div id={SETTING_IDS.thinkingBudget} className="space-y-4">
         <div className="space-y-0.5">
-          <Label className="text-base font-medium leading-none">Thinking Tokens Budget</Label>
-          <p className="text-sm text-muted-foreground">Limit resource consumption for reasoning models.</p>
+          <Label className="text-base font-medium leading-none">{t("ai.thinkingBudget")}</Label>
+          <p className="text-sm text-muted-foreground">{t("ai.thinkingBudgetDescription")}</p>
         </div>
         <ThinkingBudgetSelector />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-4 border-t border-border/30">
         <div id={SETTING_IDS.maxChatTurns} className="space-y-3">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Cycle Iterations Limit</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("ai.maxChatTurns")}</Label>
           <MaxChatTurnsSelector />
         </div>
         <div id={SETTING_IDS.maxToolCallSteps} className="space-y-3">
-          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Max Tool Calls per Turn</Label>
+          <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">{t("workflow.maxToolCallSteps")}</Label>
           <MaxToolCallStepsSelector />
         </div>
       </div>
 
       <div id={SETTING_IDS.contextCompaction} className="flex items-center justify-between gap-4 pt-4 border-t border-border/30">
         <div className="space-y-0.5 flex-1 pr-6">
-          <Label className="text-base font-medium leading-none">Intelligent Compaction</Label>
+          <Label className="text-base font-medium leading-none">{t("workflow.contextCompaction")}</Label>
           <p className="text-sm text-muted-foreground mt-1">
-             Automatically compress conversation history to fit long contexts. Full logs are archived locally.
+             {t("workflow.contextCompactionDescription")}
           </p>
         </div>
         <ContextCompactionSwitch />
@@ -642,15 +508,16 @@ export function AISettings() {
 }
 
 export function ACEControlSettings() {
+  const { t } = useTranslation("settings");
   const { aceStatus, elevations, loading, syncError, reviewElevation, lockdown, pollHealth } = useACEGateway();
   const [isLockdownDialogOpen, setIsLockdownDialogOpen] = useState(false);
   const dmsState = evaluateDeadManSwitch(aceStatus);
 
   const stateConfig: Record<string, { color: string; label: string; icon: typeof Activity }> = {
-    connected: { color: "emerald", label: "ONLINE", icon: Activity },
-    autonomous: { color: "amber", label: "AUTONOMOUS", icon: Eye },
-    reconnecting: { color: "blue", label: "RECONNECTING", icon: RefreshCw },
-    offline: { color: "red", label: "OFFLINE", icon: WifiOff },
+    connected: { color: "emerald", label: t("aceControl.online"), icon: Activity },
+    autonomous: { color: "amber", label: t("aceControl.autonomous"), icon: Eye },
+    reconnecting: { color: "blue", label: t("aceControl.reconnecting"), icon: RefreshCw },
+    offline: { color: "red", label: t("aceControl.offline"), icon: WifiOff },
   };
   const sc = stateConfig[aceStatus.state] ?? stateConfig.offline;
 
@@ -659,7 +526,7 @@ export function ACEControlSettings() {
   const timeSinceSync = aceStatus.lastSyncAt
     ? Math.round((Date.now() - new Date(aceStatus.lastSyncAt).getTime()) / 1000)
     : null;
-  const syncLabel = timeSinceSync === null ? "Never" : timeSinceSync < 60 ? `${timeSinceSync}s ago` : `${Math.round(timeSinceSync / 60)}m ago`;
+  const syncLabel = timeSinceSync === null ? t("aceControl.never") : timeSinceSync < 60 ? t("aceControl.secondsAgo", { count: timeSinceSync }) : t("aceControl.minutesAgo", { count: Math.round(timeSinceSync / 60) });
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -668,7 +535,7 @@ export function ACEControlSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2 text-foreground">
             <Activity className="h-5 w-5 text-primary" />
-            ACE Status
+            {t("aceControl.status")}
           </h3>
           <div className={cn(
             "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border",
@@ -684,7 +551,7 @@ export function ACEControlSettings() {
         </div>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Health Score</span>
+            <span className="text-sm text-muted-foreground">{t("aceControl.healthScore")}</span>
             <span className={cn(
               "text-sm font-mono font-bold",
               aceStatus.healthScore >= 90 ? "text-emerald-500" : aceStatus.healthScore >= 70 ? "text-amber-500" : "text-red-500"
@@ -706,7 +573,7 @@ export function ACEControlSettings() {
           <div className="flex items-center justify-between pt-2">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <History className="h-3 w-3" />
-              Last Sync
+              {t("aceControl.lastSync")}
             </span>
             <button onClick={pollHealth} className="text-xs font-mono opacity-60 hover:opacity-100 hover:text-primary transition-all flex items-center gap-1">
               <RefreshCw className="h-2.5 w-2.5" />
@@ -733,32 +600,32 @@ export function ACEControlSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-blue-500" />
-            Metrics
+            {t("aceControl.metrics")}
           </h3>
           <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground opacity-50 flex items-center gap-1">
             <TrendingUp className="h-3 w-3" />
-            {aceStatus.state === "connected" ? "LIVE" : "STALE"}
+            {aceStatus.state === "connected" ? t("aceControl.live") : t("aceControl.stale")}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
-            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Actions/Day</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">{t("aceControl.actionsPerDay")}</div>
             <div className="text-xl font-bold tracking-tight">{aceStatus.actionsToday.toLocaleString()}</div>
           </div>
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
-            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Errors</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">{t("aceControl.errors")}</div>
             <div className={cn("text-xl font-bold", aceStatus.errorsToday === 0 ? "text-emerald-500" : "text-red-500")}>
               {aceStatus.errorsToday}
             </div>
           </div>
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
-            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Error Rate (1h)</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">{t("aceControl.errorRate")}</div>
             <div className={cn("text-xl font-bold", aceStatus.errorRate1h <= 0.05 ? "text-emerald-500" : aceStatus.errorRate1h <= 0.10 ? "text-amber-500" : "text-red-500")}>
               {(aceStatus.errorRate1h * 100).toFixed(1)}%
             </div>
           </div>
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30 hover:bg-accent/30 transition-colors">
-            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Confidence (7d)</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">{t("aceControl.confidence7d")}</div>
             <div className={cn("text-xl font-bold", aceStatus.confidenceAvg7d >= 0.90 ? "text-emerald-500" : "text-amber-500")}>
               {(aceStatus.confidenceAvg7d * 100).toFixed(0)}%
             </div>
@@ -1106,6 +973,7 @@ export function PoliciesSettings() {
 }
 
 export function InfrastructureSettings() {
+  const { t } = useTranslation("settings");
   const { data: infra, loading, refresh } = useInfraStatus();
 
   const statusColor = (s: string) =>
@@ -1121,7 +989,7 @@ export function InfrastructureSettings() {
           status === "online" && "animate-pulse"
         )} />
         <span className={cn("text-[9px] font-bold uppercase", `text-${c}-500`)}>
-          {status}
+          {status === "online" ? t("aceControl.online") : status === "offline" ? t("aceControl.offline") : status}
         </span>
       </div>
     );
@@ -1134,20 +1002,20 @@ export function InfrastructureSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
             <Globe className="h-5 w-5 text-orange-500" />
-            Cloudflare
+            {t("infrastructure.cloudflare")}
           </h3>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
             <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            CONFIGURED
+            {t("infrastructure.configured")}
           </div>
         </div>
         <div className="space-y-4">
           <div className="bg-accent/20 p-3 rounded-lg border border-border/30">
-            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Account ID</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-bold mb-1">{t("infrastructure.accountId")}</div>
             <div className="text-xs font-mono truncate opacity-80">53cf...a21e</div>
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Tunnels</span>
+            <span className="text-muted-foreground">{t("infrastructure.tunnels")}</span>
             <div className="flex gap-2">
               {["ace-main", "qdrant", "mongo"].map((t) => (
                 <span key={t} className="flex items-center gap-1 text-emerald-500 font-bold uppercase tracking-tight text-[9px]">
@@ -1164,7 +1032,7 @@ export function InfrastructureSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
             <Server className="h-5 w-5 text-blue-500" />
-            VPS Status
+            {t("infrastructure.vpsStatus")}
           </h3>
           <button onClick={refresh} className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
             <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
@@ -1182,15 +1050,15 @@ export function InfrastructureSettings() {
               </div>
               <div className="grid grid-cols-3 gap-4 mt-2">
                 <div>
-                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Load Avg</div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">{t("infrastructure.loadAvg")}</div>
                   <div className="text-xs font-mono">{vps.load}</div>
                 </div>
                 <div>
-                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Containers</div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">{t("infrastructure.containers")}</div>
                   <div className="text-xs font-mono">{vps.containers || "—"}</div>
                 </div>
                 <div>
-                  <div className="text-[9px] text-muted-foreground uppercase font-bold">Latency</div>
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold">{t("infrastructure.latency")}</div>
                   <div className="text-xs font-mono">{vps.latency_ms ? `${vps.latency_ms}ms` : "—"}</div>
                 </div>
               </div>
@@ -1209,7 +1077,7 @@ export function InfrastructureSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
             <Database className="h-5 w-5 text-purple-500" />
-            Datastores
+            {t("infrastructure.datastores")}
           </h3>
           {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
         </div>
@@ -1251,12 +1119,12 @@ export function InfrastructureSettings() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium flex items-center gap-2">
             <Box className="h-5 w-5 text-cyan-500" />
-            Storage
+            {t("infrastructure.storage")}
           </h3>
         </div>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Provider</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{t("infrastructure.provider")}</Label>
             <div className="bg-accent/30 p-2 rounded-lg border border-border/50 text-sm flex items-center justify-between">
               Cloudflare R2
               <ChevronRight className="h-3 w-3 opacity-30" />
@@ -1264,11 +1132,11 @@ export function InfrastructureSettings() {
           </div>
           <div className="grid grid-cols-1 gap-3">
             <div className="space-y-1">
-              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Default Bucket</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{t("infrastructure.defaultBucket")}</Label>
               <div className="bg-background/50 p-2 rounded-lg border border-border/50 text-xs font-mono">ace-production-assets</div>
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Endpoint</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{t("infrastructure.endpoint")}</Label>
               <div className="bg-background/50 p-2 rounded-lg border border-border/50 text-xs font-mono truncate">https://...r2.cloudflarestorage.com</div>
             </div>
           </div>

@@ -1,29 +1,40 @@
 {
   "mcpServers": {
-    "onebrain-qdrant": {
-      "command": "npx",
-      "args": ["-y", "@qdrant/mcp-server-qdrant"],
+    "qdrant-ace": {
+      "command": "python3",
+      "args": ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-qdrant-ace.py"],
       "env": {
-        "QDRANT_URL": "http://localhost:6333",
-        "QDRANT_API_KEY": ""
+        "QDRANT_URL": "http://127.0.0.1:6333",
+        "COLLECTION_NAME": "onebrain_code_entities"
       },
-      "description": "Semantic memory — CF tunnel qdrant.progesta.com.br → vs1:6340 (18K+ points). Para MCP usa localhost via SSH forward backup."
+      "description": "Code entities index — 3K+ functions, types, constants from OneBrain codebase"
     },
-    "onebrain-redis": {
-      "command": "npx",
-      "args": ["-y", "mcp-redis"],
+    "qdrant-antigravity": {
+      "command": "python3",
+      "args": ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-qdrant-ace.py"],
       "env": {
-        "REDIS_URL": "redis://localhost:6379"
+        "QDRANT_URL": "http://127.0.0.1:6333",
+        "COLLECTION_NAME": "antigravity_docs"
       },
-      "description": "Local cache Redis — syncs with VPS. Speed layer."
+      "description": "Antigravity mapping/bridge docs — 12K+ architecture decisions, protocols, reverse engineering"
     },
-    "onebrain-mongodb": {
-      "command": "npx",
-      "args": ["-y", "mcp-mongo-server"],
+    "ace-redis": {
+      "command": "python3",
+      "args": ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-redis.py"],
+      "description": "Redis cache — budget, patterns, gap snapshots"
+    },
+    "ace-mongodb": {
+      "command": "python3",
+      "args": ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-mongodb.py"],
       "env": {
-        "MONGO_URI": "mongodb://localhost:27018"
+        "MONGO_DEFAULT_INSTANCE": "onebrain"
       },
-      "description": "Persistent storage — CF tunnel mongo.progesta.com.br → vs1:27020. cloudflared access tcp local."
+      "description": "MongoDB — persistent storage for trajectories, sessions, configs"
+    },
+    "ace-memory": {
+      "command": "python3",
+      "args": ["/mnt/dados2/CODE-OSS/scripts/mcp-servers/mcp-ace-memory.py"],
+      "description": "Knowledge graph — entities and relations (shared with Claude Code)"
     }
   }
 }

@@ -1,68 +1,229 @@
-# MISSÃO ANTIGRAVITY — Ajustar EXECUTION-CHECKLIST.md (Fases 0, 1, 2)
+# MISSÃO ANTIGRAVITY — SIS Alpha (Skills Intelligence System)
 
-## MODO: EXECUTION — editar arquivo diretamente
+## MODO: EXECUTION — Planning Mode ativado
 
-## ARQUIVO ALVO
-`/mnt/dados2/CODE-OSS/EXECUTION-CHECKLIST.md`
+## CONTEXTO GERAL
+OneBrain é um app Tauri 2.10 (React 19 + Rust). O SIS é o motor de auto-evolução de skills.
+14 módulos backend já existem (~9.170 LOC). Faltam: logger real, atoms de estado, hooks, dashboard UI, e 2 bug fixes.
 
-## CONTEXTO
-O checklist foi criado em 2026-04-03 e algumas fases avançaram fora de ordem.
-Atualizar os itens pendentes das Fases 0 e 1 com diagnósticos reais.
-Fase 2 já está 100% — não alterar.
+## ESTADO ATUAL
+- `tauri_plugin_log` já inicializado no Rust (src-tauri/src/lib.rs:208)
+- Frontend usa stub noop para electron-log (src/stubs/electron-log.ts)
+- State: Jotai atoms em src/atoms/ (11 arquivos)
+- Hooks: src/hooks/ (70+ hooks, padrão useXxx.ts)
+- SIS engines: src/pro/main/ipc/handlers/local_agent/ (14 arquivos)
+- skills_loader: src/ipc/utils/skills_loader.ts (183 LOC)
+- `.agents/skills/` NÃO existe — skills_loader não tem dados pra carregar
 
-## DADOS REAIS (capturados 2026-04-03 22:41 UTC)
+## BLOCOS DE EXECUÇÃO (4 blocos, ordem obrigatória)
 
-vs1: load 0.30 (excelente), 20 containers UP healthy
-vs2: load 1.58 (alto — WC workers), WC CPU por container:
-- wc-order-router: 28.44%
-- wc-signal-receiver: 28.76%
-- wc-market-data: 28.43%
-- wc-risk-engine: 27.67%
-- wc-audit-logger: 20.66%
-- wc-redis: 20.86% (267 keys, 143 com TTL)
-- Sandboxes 1-8: idle (<0.1%)
+---
 
-## ITENS PARA ATUALIZAR
+### BLOCO A — Foundation: Logger + Skills Samples
 
-### FASE 0
-
-Item 0.3.1 — Mudar de `[ ]` para `[x]`:
-```
-- [x] 0.3.1 — Causa identificada: 5 WC workers polling contínuo (~28% CPU cada). DRY_RUN=true mas polling ativo. Fix → Fase 6.1.1 (Pub/Sub)
+**A1. Instalar @tauri-apps/plugin-log**
+```bash
+npm install @tauri-apps/plugin-log
 ```
 
-Item 0.3.2 — Mudar de `[ ]` para `[-]`:
+**A2. Criar src/lib/logger.ts**
+Logger wrapper que substitui o stub noop. Deve:
+- Importar de `@tauri-apps/plugin-log` (info, warn, error, debug, trace)
+- Exportar interface compatível com electron-log (`log.info()`, `log.warn()`, `log.scope("name")`)
+- Fallback para console.log se plugin não disponível (dev mode)
+- Scope retorna um logger com prefix
+
+**A3. Atualizar vite.config.mts**
+- Manter alias `electron-log` → mas apontar para `src/lib/logger.ts` ao invés de `src/stubs/electron-log.ts`
+- O stub antigo permanece como referência mas não é mais usado
+
+**A4. Criar .agents/skills/ com 5 samples**
+
+Criar diretório `.agents/skills/` na raiz do projeto com 5 SKILL.md files:
+
 ```
-- [-] 0.3.2 — SKIP: reduzir intervalo não resolve. Fix correto é Pub/Sub (Fase 6.1.1)
+.agents/skills/
+├── code-review/SKILL.md
+├── refactor-extract/SKILL.md
+├── test-generator/SKILL.md
+├── security-audit/SKILL.md
+└── doc-writer/SKILL.md
 ```
 
-Item 0.3.5 — Mudar de `[ ]` para `[x]`:
-```
-- [x] 0.3.5 — 🚪 CPU vs2 mapeada: 5 workers ~28% cada + redis ~21%. Load 1.58 aceitável (4-core). Fix → Fase 6
+Cada SKILL.md segue este schema:
+```yaml
+---
+name: <skill-name>
+description: <1 linha>
+type: static | contextual | manual
+priority: 1-10
+triggers:
+  - <regex ou keyword>
+---
+
+## Objetivo
+<1-2 parágrafos>
+
+## Quando usar
+<lista de condições>
+
+## Como executar
+<steps numerados>
+
+## Output esperado
+<formato do resultado>
 ```
 
-### FASE 1
+Skills sample com conteúdo realista (não placeholder):
+1. **code-review** — analisa diff, checa OWASP, sugere fixes. type: contextual, priority: 8, triggers: ["review", "PR"]
+2. **refactor-extract** — extrai função/componente de código duplicado. type: manual, priority: 5, triggers: ["extract", "refactor"]
+3. **test-generator** — gera testes unitários para arquivo. type: contextual, priority: 7, triggers: ["test", "coverage"]
+4. **security-audit** — SAST superficial (XSS, injection, secrets). type: static, priority: 9, triggers: ["security", "audit"]
+5. **doc-writer** — gera JSDoc/TSDoc para exports. type: manual, priority: 4, triggers: ["doc", "jsdoc"]
 
-Item 1.4.3 — Mudar de `[ ]` para `[x]`:
-```
-- [x] 1.4.3 — 267 keys (era 1152, GC OK). I/O causado por polling 5 WC workers. Fix → Fase 6.1.1
+---
+
+### BLOCO B — State Layer: Atoms + Hooks + Interceptor
+
+**B1. Criar src/atoms/skillsAtom.ts**
+```typescript
+import { atom } from "jotai";
+// Importar SkillEntry, SkillManifest de src/ipc/utils/skills_loader.ts
+
+// Estado das skills carregadas
+export const skillsManifestAtom = atom<SkillManifest | null>(null);
+// Skill selecionada no dashboard
+export const selectedSkillAtom = atom<string | null>(null);
+// Loading state
+export const skillsLoadingAtom = atom<boolean>(false);
+// Filtro de busca
+export const skillsSearchAtom = atom<string>("");
+// Skills filtradas (derived atom)
+export const filteredSkillsAtom = atom((get) => { /* filter logic */ });
+// Interceptações
+export const skillInterceptionsAtom = atom<SkillInterception[]>([]);
 ```
 
-Item 1.4.4 — Mudar de `[ ]` para `[x]`:
-```
-- [x] 1.4.4 — 🚪 M47 verify: keys OK (267↓1152). I/O = polling WC (não patológico). Fix → Fase 6
+Seguir padrão exato dos atoms existentes (appAtoms.ts, chatAtoms.ts).
+
+**B2. Criar src/hooks/useSkills.ts**
+Hook que:
+- Usa skillsAtom via useAtom
+- Chama skills_loader no mount (via Tauri IPC ou direto se browser)
+- Expõe: { skills, loading, error, reload, search, selectedSkill, selectSkill }
+- Handle de erro gracioso (skills dir não existe → array vazio, não crash)
+
+Seguir padrão dos hooks existentes (useSettings.ts, useChats.ts).
+
+**B3. Criar src/hooks/useSkillInterceptor.ts**
+Hook que intercepta execução de skills no chat:
+- Recebe: { skillId, input, chatId }
+- Registra: { skillId, input, output, timestamp, costUSD, latencyMs }
+- Persiste via localStorage (v1 — Tauri command futuro)
+- Exporta: useSkillInterceptor() que retorna { intercept, history, clearHistory }
+
+---
+
+### BLOCO C — Bug Fixes (2 bugs de correctude)
+
+**C1. Fix extractFilePaths (auto_evolution_engine.ts:246)**
+
+Bug: regex-only parser quebra com YAML aninhado. Linhas com indentação extra ou valores multi-linha geram paths vazios.
+
+Arquivo: `src/pro/main/ipc/handlers/local_agent/auto_evolution_engine.ts`
+Função: `extractFilePaths()` (linha 246)
+
+Fix: Adicionar validação de path após extração:
+```typescript
+function extractFilePaths(taskSpec: string, section: string): string[] {
+  const lines = taskSpec.split("\n");
+  const sectionIdx = lines.findIndex((l) => l.trimStart().startsWith(section));
+  if (sectionIdx < 0) return [];
+
+  const paths: string[] = [];
+  for (let i = sectionIdx + 1; i < lines.length; i++) {
+    const line = lines[i];
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0 && line.trim() && !line.trim().startsWith("-")) break;
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("-")) continue;
+    const p = trimmed.replace(/^-\s*/, "").replace(/['"]/g, "").trim();
+    if (p && p !== "[]" && !p.startsWith("#") && /[/\\.]/.test(p)) {
+      paths.push(p);
+    }
+  }
+  return paths;
+}
 ```
 
-### SESSION TRACKING
+**C2. Fix scoreAct baseline vazio (ooda_engine.ts:474)**
 
-Adicionar estas linhas na tabela SESSION TRACKING:
-```
-| 6 | 2026-04-03 | Fase 5 | 12 | Governance engine + policies tab + ACE live data. M47 review 0.82→fixes. Commits: 8805e18, 4755653 |
-| 7 | 2026-04-03 | Fase 0-1 adj | 5 | Checklist sync: WC CPU diagnosticado, Redis I/O mapeado, fix → Fase 6 |
+Bug: `scoreAct([], worktreePath)` com snapshot vazio → fallback 0.5 → pode promover código ruim.
+
+Arquivo: `src/pro/main/ipc/handlers/local_agent/ooda_engine.ts`
+Função: `scoreAct()` (linha 474)
+
+Fix: Adicionar guard:
+```typescript
+async scoreAct(
+  snapshotBefore: FileSnapshot[],
+  appPath: string,
+): Promise<DiffScore> {
+  if (snapshotBefore.length === 0) {
+    return { score: 0, reason: "empty_baseline", changedFiles: 0, additions: 0, deletions: 0 };
+  }
+  const snapshotAfter = await this.observe(appPath);
+  return this.diffScoreEngine.score(snapshotBefore, snapshotAfter);
+}
 ```
 
-## REGRAS
-- Só alterar os 5 itens listados + session tracking
-- NÃO alterar Fases 2, 3, 4, 5, 6 ou 7
-- Manter formato exato do checklist
-- Não inventar dados — usar os fornecidos acima
+---
+
+### BLOCO D — Skills Dashboard UI
+
+**D1. Criar src/pages/skills-dashboard.tsx**
+Página completa com:
+- Header: "Skills Intelligence" + reload button
+- Grid de SkillCards (nome, tipo, prioridade, triggers)
+- Filtro por tipo (static/contextual/manual) + busca text
+- Click em skill → detail panel lateral
+
+**D2. Criar src/components/skills/SkillCard.tsx**
+Card component:
+- Ícone por tipo (Zap=static, Brain=contextual, Hand=manual) — lucide-react
+- Nome, descrição, priority badge
+- Triggers como tags
+- Usar padrão OpsCommandCard.tsx como referência para styling
+
+**D3. Criar src/components/skills/SkillDetail.tsx**
+Detail panel:
+- Markdown renderizado do SKILL.md content
+- Metadata (frontmatter) em sidebar
+- Execution history (últimas 10 interceptações do useSkillInterceptor)
+
+**D4. Registrar rota no router**
+Adicionar `/skills` no router (seguir padrão de ace-dashboard.tsx).
+Adicionar link no sidebar com ícone Sparkles (lucide-react).
+
+---
+
+## REGRAS DE EXECUÇÃO
+
+1. **TypeScript strict mode** — zero errors com `npx tsc --noEmit`
+2. **Imports explícitos** — nunca `import *`, sempre named imports
+3. **Jotai para state** — NÃO usar useState para estado global
+4. **Logger novo** — usar `src/lib/logger.ts` nos arquivos novos, NÃO electron-log direto
+5. **Não quebrar imports** — os 14 módulos SIS existentes devem continuar compilando
+6. **Shadcn components** — usar Button, Card, Badge, Input dos components/ui existentes
+7. **Lucide icons** — usar import { Icon } from "lucide-react"
+8. **Sem console.log em prod** — usar logger
+9. **Git: commits separados por bloco** — A, B, C, D
+
+## VERIFICAÇÃO POR BLOCO
+
+| Bloco | Verificação |
+|-------|-------------|
+| A | `npm run build` sem erros. Logger funciona. 5 SKILL.md criados em .agents/skills/. |
+| B | `npx tsc --noEmit` zero errors. useSkills retorna skills do .agents/skills/. |
+| C | extractFilePaths com YAML aninhado retorna paths válidos. scoreAct([]) retorna score=0. |
+| D | /skills rota funciona. Cards renderizam. Detail mostra markdown. |

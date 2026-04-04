@@ -3,7 +3,7 @@
   "description": "ACE Dev Panel — Tauri desktop app (ex-Electron)",
   "version": "0.42.0",
   "repo": "jgdeamorim/ace-onebrain",
-  "updated_at": "2026-04-04T10:29:54Z",
+  "updated_at": "2026-04-04T15:39:06Z",
   "architecture": {
     "runtime": "Tauri 2.10 (Rust + WebView)",
     "frontend": "React 19 + TanStack Router + Tailwind 4",
@@ -99,6 +99,10 @@
     }
   ],
   "recent_commits": [
+    {
+      "hash": "28a4e31",
+      "msg": "perf(router): migrate validator/adversarial to Claude OAuth bridge (-68% cost)"
+    },
     {
       "hash": "33c5c09",
       "msg": "feat(core): restore provider cards + OODA orient expansion"

@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/select";
 import { useMcp, type Transport } from "@/hooks/useMcp";
 import { showError, showInfo, showSuccess } from "@/lib/toast";
-import { Edit2, Plus, Save, Trash2, X } from "lucide-react";
+import { Edit2, Plus, Save, Trash2, X, Zap, Box, Terminal } from "lucide-react";
 import { useDeepLink } from "@/contexts/DeepLinkContext";
 import { AddMcpServerDeepLinkData } from "@/ipc/deep_link_data";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 type KeyValue = { key: string; value: string };
 
@@ -317,6 +319,7 @@ export function ToolsMcpSettings() {
   const [args, setArgs] = useState<string>("");
   const [url, setUrl] = useState("");
   const [enabled, setEnabled] = useState(true);
+  const [isAddingServer, setIsAddingServer] = useState(false);
   const { lastDeepLink, clearLastDeepLink } = useDeepLink();
   console.log("lastDeepLink!!!", lastDeepLink);
   useEffect(() => {
@@ -389,179 +392,248 @@ export function ToolsMcpSettings() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Name</Label>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="My MCP Server"
-            />
-          </div>
-          <div>
-            <Label htmlFor="mcp-transport-select">Transport</Label>
-            <select
-              id="mcp-transport-select"
-              data-testid="mcp-transport-select"
-              value={transport}
-              onChange={(e) => setTransport(e.target.value as Transport)}
-              className="w-full h-9 rounded-md border bg-transparent px-3 text-sm"
-            >
-              <option value="stdio">stdio</option>
-              <option value="http">http</option>
-            </select>
-          </div>
-          {transport === "stdio" && (
-            <>
-              <div>
-                <Label>Command</Label>
-                <Input
-                  value={command}
-                  onChange={(e) => setCommand(e.target.value)}
-                  placeholder="node"
-                />
-              </div>
-              <div>
-                <Label>Args</Label>
-                <Input
-                  value={args}
-                  onChange={(e) => setArgs(e.target.value)}
-                  placeholder="path/to/mcp-server.js --flag"
-                />
-              </div>
-            </>
-          )}
-          {transport === "http" && (
-            <div className="col-span-2">
-              <Label>URL</Label>
-              <Input
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="http://localhost:3000"
-              />
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <Switch
-              aria-label="Enabled"
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <Label>Enabled</Label>
-          </div>
-        </div>
-        <div>
-          <Button onClick={onCreate} disabled={!name.trim()}>
-            Add Server
+      {/* 1. Add Server Button / Form */}
+      <div className="space-y-4">
+        {!isAddingServer ? (
+          <Button 
+            onClick={() => setIsAddingServer(true)} 
+            variant="outline" 
+            className="w-full h-12 border-dashed border-2 hover:border-primary/50 hover:bg-primary/5 transition-all group"
+          >
+            <Plus className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" />
+            Add MCP Server
           </Button>
-        </div>
+        ) : (
+          <div className="bg-card border-2 border-primary/20 rounded-xl p-5 space-y-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-primary/80">{t("settings:toolsMcp.addServerTitle")}</h3>
+              <Button variant="ghost" size="icon" onClick={() => setIsAddingServer(false)} className="h-8 w-8">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-xs">{t("settings:toolsMcp.friendlyName")}</Label>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. ace-memory"
+                  className="h-9"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs" htmlFor="mcp-transport-select">{t("settings:toolsMcp.transportProtocol")}</Label>
+                <select
+                  id="mcp-transport-select"
+                  data-testid="mcp-transport-select"
+                  value={transport}
+                  onChange={(e) => setTransport(e.target.value as Transport)}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm focus:ring-1 focus:ring-primary outline-none"
+                >
+                  <option value="stdio">stdio ({t("settings:toolsMcp.stdio")})</option>
+                  <option value="http">http (Remote SSE)</option>
+                </select>
+              </div>
+              
+              {transport === "stdio" && (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-xs">{t("settings:toolsMcp.runtimeBinary")}</Label>
+                    <Input
+                      value={command}
+                      onChange={(e) => setCommand(e.target.value)}
+                      placeholder="node, python, npx, etc."
+                      className="h-9"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs">{t("settings:toolsMcp.executionArgs")}</Label>
+                    <Input
+                      value={args}
+                      onChange={(e) => setArgs(e.target.value)}
+                      placeholder="path/to/server.js"
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                </>
+              )}
+              
+              {transport === "http" && (
+                <div className="col-span-2 space-y-2">
+                  <Label className="text-xs">{t("settings:toolsMcp.endpointUrl")}</Label>
+                  <Input
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://mcp.domain.com/sse"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+              )}
+              
+              <div className="flex items-center gap-2 pt-2">
+                <Switch
+                  aria-label="Enabled"
+                  checked={enabled}
+                  onCheckedChange={setEnabled}
+                />
+                <Label className="text-sm cursor-pointer" onClick={() => setEnabled(!enabled)}>{t("settings:toolsMcp.enabledByDefault")}</Label>
+              </div>
+            </div>
+            
+            <div className="flex gap-2 pt-2 border-t pt-4">
+              <Button 
+                onClick={async () => {
+                  await onCreate();
+                  setIsAddingServer(false);
+                }} 
+                disabled={!name.trim()}
+                className="flex-1"
+              >
+                {t("settings:toolsMcp.createHubServer")}
+              </Button>
+              <Button variant="outline" onClick={() => setIsAddingServer(false)}>
+                {t("settings:toolsMcp.discard")}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-3">
-        {servers.map((s) => (
-          <div key={s.id} className="border rounded-lg p-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-medium">{s.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {s.transport}
-                  {s.url ? ` · ${s.url}` : ""}
-                  {s.command ? ` · ${s.command}` : ""}
-                  {Array.isArray(s.args) && s.args.length
-                    ? ` · ${s.args.join(" ")}`
-                    : ""}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  aria-label={`Toggle ${s.name}`}
-                  checked={!!s.enabled}
-                  onCheckedChange={() => toggleServerEnabled(s.id, !!s.enabled)}
-                />
-                <Button variant="outline" onClick={() => deleteServer(s.id)}>
-                  Delete
-                </Button>
-              </div>
-            </div>
-            {s.transport === "stdio" && (
-              <div className="mt-3">
-                <div className="text-sm font-medium mb-2">
-                  Environment Variables
-                </div>
-                <KeyValueEditor
-                  id={s.id}
-                  json={s.envJson}
-                  disabled={!s.enabled}
-                  isSaving={!!isUpdatingServer}
-                  onSave={async (pairs) => {
-                    await updateServer({
-                      id: s.id,
-                      envJson: arrayToJsonObject(pairs),
-                    });
-                  }}
-                />
-              </div>
-            )}
-            {s.transport === "http" && (
-              <div className="mt-3">
-                <div className="text-sm font-medium mb-2">Headers</div>
-                <KeyValueEditor
-                  id={s.id}
-                  json={s.headersJson}
-                  disabled={!s.enabled}
-                  isSaving={!!isUpdatingServer}
-                  itemLabel="Header"
-                  onSave={async (pairs) => {
-                    await updateServer({
-                      id: s.id,
-                      headersJson: arrayToJsonObject(pairs),
-                    });
-                  }}
-                />
-              </div>
-            )}
-            <div className="mt-3 space-y-2">
-              {(toolsByServer[s.id] || []).map((t) => (
-                <div key={t.name} className="border rounded p-2">
-                  <div className="flex items-center gap-4">
-                    <div className="font-mono text-sm truncate">{t.name}</div>
-                    <div className="flex items-center gap-2">
-                      <Select
-                        value={consents[`${s.id}:${t.name}`] || "ask"}
-                        onValueChange={(v) =>
-                          onSetToolConsent(s.id, t.name, v as any)
-                        }
-                      >
-                        <SelectTrigger className="w-[140px] h-8">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ask">Ask</SelectItem>
-                          <SelectItem value="always">Always allow</SelectItem>
-                          <SelectItem value="denied">Deny</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+        {servers.map((s) => {
+          const tools = toolsByServer[s.id] || [];
+          return (
+            <div key={s.id} className="bg-card/30 border border-border/60 rounded-xl overflow-hidden transition-all hover:border-primary/30">
+              <div className="flex items-center justify-between p-4 bg-muted/20">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={cn(
+                    "w-2 h-2 rounded-full shadow-[0_0_8px] transition-all duration-500",
+                    s.enabled ? "bg-green-500 shadow-green-500/50" : "bg-muted-foreground/30 shadow-transparent"
+                  )} />
+                  <div className="flex items-baseline gap-2 min-w-0">
+                    <span className="font-bold text-sm truncate">{s.name}</span>
+                    <Badge variant="outline" className="text-[10px] font-mono py-0 h-4 bg-background/50 border-border/40 text-muted-foreground px-1.5 rounded-full">
+                      {tools.length} TOOLS
+                    </Badge>
                   </div>
-                  {t.description && (
-                    <div className="mt-1 text-xs max-w-[500px] text-muted-foreground truncate">
-                      {t.description}
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      aria-label={`Toggle ${s.name}`}
+                      checked={!!s.enabled}
+                      onCheckedChange={() => toggleServerEnabled(s.id, !!s.enabled)}
+                      className="scale-90"
+                    />
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      onClick={() => deleteServer(s.id)}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="p-4 pt-0 space-y-4">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-wider font-bold text-muted-foreground opacity-60 px-1 border-b py-2 mb-2">
+                  <span>{t("settings:toolsMcp.transport")}: {s.transport}</span>
+                  {s.url && <span className="truncate max-w-[200px]">{t("settings:toolsMcp.url")}: {s.url}</span>}
+                  {s.command && <span className="truncate max-w-[200px]">{t("settings:toolsMcp.command")}: {s.command}</span>}
+                </div>
+
+                {s.transport === "stdio" && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold text-muted-foreground/80 flex items-center gap-1.5">
+                      <Terminal className="h-3 w-3" />
+                      {t("settings:toolsMcp.environmentVariables")}
                     </div>
-                  )}
+                    <KeyValueEditor
+                      id={s.id}
+                      json={s.envJson}
+                      disabled={!s.enabled}
+                      isSaving={!!isUpdatingServer}
+                      onSave={async (pairs) => {
+                        await updateServer({
+                          id: s.id,
+                          envJson: arrayToJsonObject(pairs),
+                        });
+                      }}
+                    />
+                  </div>
+                )}
+                {s.transport === "http" && (
+                  <div className="mt-3">
+                    <div className="text-sm font-medium mb-2">{t("settings:toolsMcp.headers")}</div>
+                    <KeyValueEditor
+                      id={s.id}
+                      json={s.headersJson}
+                      disabled={!s.enabled}
+                      isSaving={!!isUpdatingServer}
+                      itemLabel="Header"
+                      onSave={async (pairs) => {
+                        await updateServer({
+                          id: s.id,
+                          headersJson: arrayToJsonObject(pairs),
+                        });
+                      }}
+                    />
+                  </div>
+                )}
+            <div className="mt-1 space-y-2 px-1">
+              {tools.map((t) => (
+                <div key={t.name} className="flex items-center justify-between gap-4 p-2 rounded-lg bg-muted/10 border border-border/40 group/tool hover:bg-muted/20 transition-all">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <div className="font-mono text-[11px] font-bold text-primary/80 truncate">
+                        {t.name}
+                      </div>
+                    </div>
+                    {t.description && (
+                      <div className="text-[10px] text-muted-foreground/70 truncate mt-0.5 italic">
+                        {t.description}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <Select
+                    value={consents[`${s.id}:${t.name}`] || "ask"}
+                    onValueChange={(v) =>
+                      onSetToolConsent(s.id, t.name, v as any)
+                    }
+                  >
+                    <SelectTrigger className="w-[120px] h-7 text-[10px] font-bold bg-background/50 border-border/30">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ask">{t("settings:toolsMcp.ask")}</SelectItem>
+                      <SelectItem value="always">{t("settings:toolsMcp.always")}</SelectItem>
+                      <SelectItem value="denied">{t("settings:toolsMcp.denied")}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               ))}
-              {(toolsByServer[s.id] || []).length === 0 && (
-                <div className="text-xs text-muted-foreground">
-                  No tools discovered.
+              {tools.length === 0 && (
+                <div className="text-[10px] text-muted-foreground/50 py-2 italic flex items-center gap-2">
+                  <Zap className="h-3 w-3" />
+                  {t("settings:toolsMcp.noToolsDiscovered")}
                 </div>
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
         {servers.length === 0 && (
-          <div className="text-sm text-muted-foreground">
-            No servers configured yet.
+          <div className="flex flex-col items-center justify-center py-10 px-4 border-2 border-dashed border-border/40 rounded-xl bg-muted/5">
+            <Box className="h-10 w-10 text-muted-foreground/30 mb-3" />
+            <div className="text-sm font-bold text-muted-foreground/80">{t("settings:toolsMcp.noServersConnected")}</div>
+            <p className="text-xs text-muted-foreground/50 text-center max-w-[200px] mt-1">
+              {t("settings:toolsMcp.addFirstServer")}
+            </p>
           </div>
         )}
       </div>
